@@ -8,6 +8,7 @@
     ./jankyborders.nix
     ./build-machines.nix
     ./rosetta-builder.nix
+    ./mj-nix-builder.nix
     ./podman.nix
     ./signoz.nix
   ];
