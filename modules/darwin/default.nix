@@ -6,6 +6,7 @@
     ./homebrew.nix
     ./yabai.nix
     ./jankyborders.nix
+    ./build-machines.nix
     ./rosetta-builder.nix
     ./podman.nix
     ./signoz.nix
