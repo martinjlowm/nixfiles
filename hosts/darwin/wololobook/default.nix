@@ -26,6 +26,9 @@
     port = 9000;
   };
 
+  # base64 of "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHfxyvkVve+6oB3/X+O+BeDyhaYt8xx/49+3PSNOlh0m nix-builder-host"
+  services.mj-nix-builder.hostPublicKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUhmeHl2a1Z2ZSs2b0IzL1grTytCZUR5aGFZdDh4eC80OSszUFNOT2xoMG0gbml4LWJ1aWxkZXItaG9zdA==";
+
   # Configure home-manager for this user
   home-manager.users.${username} = import ../../../users/martinjlowm;
 
