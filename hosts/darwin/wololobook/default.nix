@@ -26,6 +26,15 @@
     port = 9000;
   };
 
+  services.mj-nix-builder = {
+    enable = true;
+    # base64 of "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHfxyvkVve+6oB3/X+O+BeDyhaYt8xx/49+3PSNOlh0m nix-builder-host"
+    hostPublicKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUhmeHl2a1Z2ZSs2b0IzL1grTytCZUR5aGFZdDh4eC80OSszUFNOT2xoMG0gbml4LWJ1aWxkZXItaG9zdA==";
+    clientPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFEz2DGX/qqYDBHib6GTasGTSy9mEZrIodCn5fKXdr9S nix-builder-client";
+    # The 1Password item nix-builder-client, in the Factbird account's Employee vault.
+    identityAgent = "/Users/${username}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock";
+  };
+
   # Configure home-manager for this user
   home-manager.users.${username} = import ../../../users/martinjlowm;
 
