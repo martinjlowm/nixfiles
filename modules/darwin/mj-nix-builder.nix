@@ -7,21 +7,28 @@
   ...
 }: let
   cfg = config.services.mj-nix-builder;
+  clientPublicKeyPath = "/etc/ssh/mj-nix-builder-client.pub";
 in {
   options.services.mj-nix-builder = {
+    enable = lib.mkEnableOption "the mj-nix-builder ECS task as an aarch64-linux build machine";
     hostPublicKey = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
+      type = lib.types.str;
       description = ''
         Base64 of the builder's ed25519 host public key, the value of the
-        /mj/nix-builder/host-public-key SSM parameter. The builder joins
-        nix.buildMachines only when this is set.
+        /mj/nix-builder/host-public-key SSM parameter.
       '';
     };
-    clientKeyPath = lib.mkOption {
+    clientPublicKey = lib.mkOption {
       type = lib.types.str;
-      default = "/var/root/.ssh/nix-builder-client";
-      description = "Private key that root's nix-daemon presents to the builder.";
+      description = ''
+        Public key the builder authorizes, the value of the
+        /mj/nix-builder/client-public-key SSM parameter. The SSH agent must
+        hold its private half.
+      '';
+    };
+    identityAgent = lib.mkOption {
+      type = lib.types.str;
+      description = "Socket of the SSH agent that holds the client private key.";
     };
     localPort = lib.mkOption {
       type = lib.types.port;
@@ -30,13 +37,12 @@ in {
     };
   };
 
-  config = lib.mkIf (cfg.hostPublicKey != null) {
+  config = lib.mkIf cfg.enable {
     nix.buildMachines = [
       {
         hostName = "mj-nix-builder";
         protocol = "ssh-ng";
         sshUser = "root";
-        sshKey = cfg.clientKeyPath;
         systems = ["aarch64-linux"];
         maxJobs = 16;
         # rosetta-builder has speed factor 1, so Nix tries this machine first.
@@ -47,12 +53,18 @@ in {
       }
     ];
 
-    # A short timeout keeps a closed tunnel from stalling each build.
+    environment.etc."ssh/mj-nix-builder-client.pub".text = cfg.clientPublicKey + "\n";
+
+    # A short timeout keeps a closed tunnel from stalling each build. With
+    # IdentitiesOnly, the public key file picks the one key the agent offers.
     environment.etc."ssh/ssh_config.d/200-mj-nix-builder.conf".text = ''
       Host mj-nix-builder
         HostName localhost
         Port ${toString cfg.localPort}
         ConnectTimeout 3
+        IdentityAgent "${cfg.identityAgent}"
+        IdentityFile ${clientPublicKeyPath}
+        IdentitiesOnly yes
     '';
   };
 }
