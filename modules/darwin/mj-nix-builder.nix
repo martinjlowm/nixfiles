@@ -58,12 +58,14 @@ in {
     # A short timeout keeps a closed tunnel from stalling each build. With
     # IdentitiesOnly, the public key file picks the one key the agent offers.
     # Nix pins publicHostKey under the machine's hostName, so HostKeyAlias makes
-    # SSH look the key up by that name and not as [localhost]:port.
+    # SSH look the key up by that name and not as [localhost]:port. The SSM
+    # tunnel carries under 1 MiB/s, so compression shortens output copies.
     environment.etc."ssh/ssh_config.d/200-mj-nix-builder.conf".text = ''
       Host mj-nix-builder
         HostName localhost
         HostKeyAlias mj-nix-builder
         Port ${toString cfg.localPort}
+        Compression yes
         ConnectTimeout 3
         IdentityAgent "${cfg.identityAgent}"
         IdentityFile ${clientPublicKeyPath}
