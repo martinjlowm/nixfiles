@@ -3,11 +3,11 @@
     "agent-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1793965742,
-        "narHash": "sha256-a259jeSr/FriaZBKC10xoxVr6tae7ZQJfS6+wrbaeok=",
+        "lastModified": 1796333332,
+        "narHash": "sha256-BP5g/deb0DQr5s/a8r14fSzzHR5D4f1Bz3EZgNHSrY8=",
         "ref": "main",
-        "rev": "394136a92446ac43c7fb958febf7f3c7cee0b9a0",
-        "revCount": 61,
+        "rev": "8ea54932715c230dafb5daa3410edb01b59fb684",
+        "revCount": 63,
         "type": "git",
         "url": "ssh://git@github.com/FactbirdHQ/agent-skills"
       },
