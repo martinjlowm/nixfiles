@@ -18,11 +18,14 @@
   # the executable, ad hoc, so macOS has no stable identity to grant access
   # to. The casks ship the vendors' Developer ID bundles, so a grant survives
   # updates.
+  #
+  # macOS loads Tailscale's network extension only from a Developer ID bundle.
   homebrew = {
     enable = true;
     casks = [
       "brave-browser"
       "firefox"
+      "tailscale-app"
     ];
   };
 }
