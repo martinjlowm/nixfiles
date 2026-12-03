@@ -175,9 +175,8 @@ in {
       podman-compose
       inkscape
 
-      # Apps. The browsers come from Homebrew, see homebrew.nix.
+      # Apps. The browsers and WhatsApp come from Homebrew, see homebrew.nix.
       discord
-      whatsapp-for-mac
 
       # LaTeX
       (texlive.combine {
