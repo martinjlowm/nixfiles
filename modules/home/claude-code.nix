@@ -18,11 +18,15 @@
   # rather than copied into config/claude/skills, so a `nix flake update
   # agent-skills` picks up their changes.
   sharedSkills = ["fleet-conversation"];
-  # The dial9 trace-analysis skills, vendored in agent-skills under
-  # dial9/skills. Their scripts find dial9-toolkit's scripts/ in a sibling
-  # directory, so the whole directory installs as one set.
-  dial9SkillDirectory = "${inputs.agent-skills}/dial9/skills";
-  dial9Skills = builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir dial9SkillDirectory));
+  # The dial9 trace-analysis skills, from the dial9 repository that
+  # agent-skills pins. Their scripts find dial9-toolkit's scripts/ in a
+  # sibling directory, so the whole directory installs as one set.
+  dial9SkillSource = import "${inputs.agent-skills}/dial9";
+  dial9Skills = builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir dial9SkillSource));
+  # Upstream links the toolkit's parser and each viewer-urls.md into
+  # dial9-viewer/ui/. Home Manager links those links as they are, and
+  # ~/.claude/skills holds no ui/ for them to reach, so this copy follows them.
+  dial9SkillDirectory = pkgs.runCommand "dial9-skills" {} "cp -RL ${dial9SkillSource} $out";
   # Skills taken from humanlayer/skills (the `humanlayer-skills` input), each
   # under plugins/<name>/skills/<name>.
   humanlayerSkills = ["show-me"];
