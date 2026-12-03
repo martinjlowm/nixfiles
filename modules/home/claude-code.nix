@@ -18,6 +18,11 @@
   # rather than copied into config/claude/skills, so a `nix flake update
   # agent-skills` picks up their changes.
   sharedSkills = ["fleet-conversation"];
+  # The dial9 trace-analysis skills, vendored in agent-skills under
+  # dial9/skills. Their scripts find dial9-toolkit's scripts/ in a sibling
+  # directory, so the whole directory installs as one set.
+  dial9SkillDirectory = "${inputs.agent-skills}/dial9/skills";
+  dial9Skills = builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir dial9SkillDirectory));
   # Skills taken from humanlayer/skills (the `humanlayer-skills` input), each
   # under plugins/<name>/skills/<name>.
   humanlayerSkills = ["show-me"];
@@ -79,6 +84,7 @@ in {
         })
         (builtins.attrNames (builtins.readDir "${claudeDirectory}/skills")))
       // lib.genAttrs sharedSkills (name: "${inputs.agent-skills}/${name}")
+      // lib.genAttrs dial9Skills (name: "${dial9SkillDirectory}/${name}")
       // lib.genAttrs humanlayerSkills (name: "${inputs.humanlayer-skills}/plugins/${name}/skills/${name}")
       // lib.mapAttrs (_: path: "${inputs.mattpocock-skills}/skills/${path}") mattpocockSkills
       // {

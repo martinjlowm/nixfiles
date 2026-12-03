@@ -3,16 +3,16 @@
     "agent-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1793965742,
-        "narHash": "sha256-a259jeSr/FriaZBKC10xoxVr6tae7ZQJfS6+wrbaeok=",
-        "ref": "main",
-        "rev": "394136a92446ac43c7fb958febf7f3c7cee0b9a0",
-        "revCount": 61,
+        "lastModified": 1796331193,
+        "narHash": "sha256-MF6lxnDo3nXSRjcTC7YFZIxAZF2tcwd7QndAqGx68NQ=",
+        "ref": "feat/dial9-skills",
+        "rev": "1030825200e6c2b2e5f8c9be283252b4b1c7e34a",
+        "revCount": 62,
         "type": "git",
         "url": "ssh://git@github.com/FactbirdHQ/agent-skills"
       },
       "original": {
-        "ref": "main",
+        "ref": "feat/dial9-skills",
         "type": "git",
         "url": "ssh://git@github.com/FactbirdHQ/agent-skills"
       }

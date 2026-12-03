@@ -90,9 +90,13 @@ Three flake inputs supply skills from outside `config/claude/skills/`. All are
 | Skill | Input | Path in the input |
 | --- | --- | --- |
 | `fleet-conversation` | `agent-skills` (FactbirdHQ/agent-skills) | `fleet-conversation` |
+| Every `dial9-*` skill | `agent-skills` (FactbirdHQ/agent-skills) | `dial9/skills/<name>` |
 | `show-me` | `humanlayer-skills` (humanlayer/skills) | `plugins/show-me/skills/show-me` |
 | `retro` | `mattpocock-skills` (mattpocock/skills) | `skills/engineering/retro` |
 | `writing-for-agents` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/writing-for-agents` |
+
+The module installs every directory under `dial9/skills`. The `dial9-*` scripts find
+`dial9-toolkit/scripts/` in a sibling directory of the source tree.
 
 `show-me` and `retro` set `disable-model-invocation`, so only the user can invoke them as
 skills. `retro` loads `writing-for-agents` as its first step.
