@@ -22,7 +22,7 @@
     onepassword-secrets.inputs.nixpkgs.follows = "nixpkgs";
 
     # Factbird's shared Claude Code skills. Skill folders only, no flake.
-    agent-skills.url = "git+ssh://git@github.com/FactbirdHQ/agent-skills?ref=feat/dial9-skills";
+    agent-skills.url = "git+ssh://git@github.com/FactbirdHQ/agent-skills?ref=main";
     agent-skills.flake = false;
 
     # HumanLayer's skills, for `show-me`. Skill folders only, no flake.
