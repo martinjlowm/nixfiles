@@ -26,6 +26,7 @@
       "brave-browser"
       "firefox"
       "tailscale-app"
+      "whatsapp"
     ];
   };
 }
