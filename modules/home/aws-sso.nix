@@ -22,14 +22,39 @@
       label = "Factbird";
       startUrl = "https://blackbird.awsapps.com/start";
       region = "eu-west-1";
+      # The Nix builder wake agent (modules/darwin/mj-nix-builder.nix) assumes
+      # mj-nix-builder-user. Its trust admits the engineering permission sets'
+      # roles, and FullStackDeveloper is the narrowest of those held here.
+      roleChains = [
+        {
+          accountId = "121899605571";
+          role = "mj-nix-builder-user";
+          via = "arn:aws:iam::121899605571:role/FullStackDeveloper";
+        }
+      ];
     }
     {
       name = "martinjlowm";
       label = "martinjlowm";
       startUrl = "https://martinjlowm.awsapps.com/start";
       region = "eu-west-1";
+      roleChains = [];
     }
   ];
+
+  # An IAM role outside Identity Center reaches aws-sso only as a chain: Via
+  # names the role aws-sso assumes first. The account id is quoted, so YAML
+  # keeps an id that starts with 0 as a string.
+  roleChainEntries = chains:
+    lib.optionalString (chains != []) (
+      "        Accounts:\n"
+      + lib.concatMapStrings (c:
+        "            \"${c.accountId}\":\n"
+        + "                Roles:\n"
+        + "                    ${c.role}:\n"
+        + "                        Via: ${c.via}\n")
+      chains
+    );
 
   # AuthUrlAction sits per instance: the login page belongs to no account, so
   # it opens in the ordinary browser rather than a container named for a role.
@@ -37,7 +62,8 @@
     "    ${i.name}:\n"
     + "        SSORegion: ${i.region}\n"
     + "        StartUrl: ${i.startUrl}\n"
-    + "        AuthUrlAction: open\n";
+    + "        AuthUrlAction: open\n"
+    + roleChainEntries i.roleChains;
 
   # `<instance name>:<picker label>` per portal, for the shell to split.
   instanceList = lib.concatMapStringsSep " " (i: "${i.name}:${i.label}") instances;
