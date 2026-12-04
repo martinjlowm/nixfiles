@@ -28,7 +28,7 @@
 
   services.mj-nix-builder = {
     enable = true;
-    transport = "ssm";
+    transport = "tailscale";
     tailnetDomain = "tailb62bee.ts.net";
     wake.roleArn = "arn:aws:iam::121899605571:role/mj-nix-builder-user";
     # base64 of "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHfxyvkVve+6oB3/X+O+BeDyhaYt8xx/49+3PSNOlh0m nix-builder-host"
