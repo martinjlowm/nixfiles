@@ -18,3 +18,19 @@ rejects a renamed or missing field, which a `json!` literal ships without a word
   or a column that stores arbitrary documents. Deserialize the fields the code reads from it
   into a type.
 - **Tests follow the same rule.** A fixture is a value of the type under test, serialized.
+
+## Lift logic out of I/O
+
+In any language, put a rule in a function that takes its input as a value, and read the
+environment, the clock or a global once, in `main` or an adapter. A test then passes a value
+and reads a value.
+
+- **Compose configuration once.** Parse it into a typed struct in `main` and pass it down.
+  A library function takes the struct or a lookup, never `env::var`.
+- **Return the decision.** Return what to do as a value or an enum. A thin function performs it.
+- **A test never mutates the process environment.** Never add `unsafe`, `set_var` or
+  `remove_var` to reach code. Lift the code instead.
+- **Existing exemptions are not precedent.** A `#[expect(unsafe_code)]` marked grandfathered
+  is a debt. Do not copy it.
+
+The `scope-audit` skill scores these and lists the condition that retires each signal.

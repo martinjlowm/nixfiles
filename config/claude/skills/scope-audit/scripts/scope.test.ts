@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  addedExemptions,
   concernOrder,
   functionsTouched,
   isGenerated,
@@ -224,7 +225,14 @@ describe('scopeVerdict', () => {
 });
 
 describe('unitVerdict', () => {
-  const quiet = { severalJobs: 0.1, invariantInProse: 0.1, flagParameter: 0.1, duplicate: null };
+  const quiet = {
+    severalJobs: 0.1,
+    invariantInProse: 0.1,
+    flagParameter: 0.1,
+    duplicate: null,
+    ambientInput: 0.1,
+    decisionTangledWithEffect: 0.1,
+  };
 
   it('suggests extraction only for a function long enough to need it', () => {
     const busy = { ...quiet, severalJobs: 0.9 };
@@ -260,5 +268,37 @@ describe('unitVerdict', () => {
     assert.deepEqual(unitVerdict(pairing, { bodyLines: 20, params: 1, flagParams: 0, branchedParams: 0 }).actions, [
       'type-the-invariant',
     ]);
+  });
+
+  it('asks for a lift when the logic reads ambient state or fuses decision and effect', () => {
+    const unit = { bodyLines: 20, params: 1, flagParams: 0, branchedParams: 0 };
+    assert.deepEqual(unitVerdict({ ...quiet, ambientInput: 0.9 }, unit).actions, ['lift']);
+    assert.deepEqual(unitVerdict({ ...quiet, decisionTangledWithEffect: 0.9 }, unit).actions, ['lift']);
+    assert.deepEqual(unitVerdict({ ...quiet, ambientInput: 0.9, decisionTangledWithEffect: 0.9 }, unit).actions, [
+      'lift',
+    ]);
+  });
+});
+
+describe('addedExemptions', () => {
+  const diff = [
+    'diff --git a/src/lib.rs b/src/lib.rs',
+    '--- a/src/lib.rs',
+    '+++ b/src/lib.rs',
+    '@@ -10,3 +10,9 @@',
+    ' fn keep() {}',
+    '+#[expect(unsafe_code, reason = "TODO: grandfathered")]',
+    '+fn unset(key: &str) {',
+    '+    unsafe { env::remove_var(key) };',
+    '+}',
+    '-#[expect(unsafe_code)]',
+  ].join('\n');
+
+  it('flags an added exemption and an added unsafe block, and ignores a removed one', () => {
+    const found = addedExemptions(parseDiff(diff));
+    assert.deepEqual(
+      found.map((exemption) => exemption.line),
+      [11, 13],
+    );
   });
 });

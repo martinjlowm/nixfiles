@@ -552,9 +552,11 @@ export type UnitSignals = {
   invariantInProse: number;
   flagParameter: number;
   duplicate: number | null;
+  ambientInput: number;
+  decisionTangledWithEffect: number;
 };
 
-export type UnitAction = 'extract' | 'type-the-invariant' | 'split-flag' | 'merge-duplicate' | 'keep';
+export type UnitAction = 'extract' | 'type-the-invariant' | 'split-flag' | 'merge-duplicate' | 'lift' | 'keep';
 
 /** Below this many body lines a near-threshold signal is not worth a reader's second look. */
 const UNCERTAIN_LINES_MIN = 8;
@@ -585,8 +587,26 @@ export function unitVerdict(
     weigh('flagParameter', signals.flagParameter, 'split-flag', unit.flagParams > 0);
   }
   weigh('duplicate', signals.duplicate, 'merge-duplicate', false);
+  weigh('ambientInput', signals.ambientInput, 'lift', false);
+  weigh('decisionTangledWithEffect', signals.decisionTangledWithEffect, 'lift', false);
   if (actions.size === 0) {
     return { actions: ['keep'], uncertain: unit.bodyLines >= UNCERTAIN_LINES_MIN ? uncertain : [] };
   }
   return { actions: [...actions], uncertain: [] };
+}
+
+// A reader copies an existing exemption as precedent, so each added one is a finding without Jev.
+export type Exemption = { path: string; line: number; text: string };
+
+const EXEMPTION =
+  /#\[(?:expect|allow)\([^\]]*\b(?:unsafe_code|clippy::undocumented_unsafe_blocks|clippy::disallowed_methods)\b|^\s*unsafe\s*\{|\bunsafe\s*\{\s*(?:std::)?env::(?:set|remove)_var/;
+
+export function addedExemptions(files: FileDiff[]): Exemption[] {
+  return files.flatMap((file) =>
+    file.hunks.flatMap((hunk) =>
+      hunk.lines
+        .filter((line) => line.kind === '+' && EXEMPTION.test(line.text))
+        .map((line) => ({ path: file.path, line: line.newLine ?? 1, text: line.text.trim() })),
+    ),
+  );
 }
