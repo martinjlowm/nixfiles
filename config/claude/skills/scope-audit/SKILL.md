@@ -32,6 +32,11 @@ These carry the standard. Reach for them when you write the fix.
 - **Names with the unit last** (`retry_delay_ms_max`) and functions named by their verb,
   short enough to read whole.
 - **An enum where a flag would be**, so each call site says what it means.
+- **Logic that takes its input as a value.** A parser takes a lookup or a struct. `main` or
+  an adapter reads the environment once. A test passes a value and reads a value, and it
+  mutates no process state.
+- **A decision returned as a value**, such as an enum of what to do. A thin caller performs
+  it. A test then checks the decision without the effect.
 
 Generated and mechanical lines do not count against scope. They are lockfiles and generated
 files, a rename or lint fix carried across the repository, and a move with no edits. A reviewer reads
@@ -120,7 +125,17 @@ held to their own standard and left out.
 | `extract` | Name each responsibility as its own function and leave the original as the sequence of calls. Give the names. |
 | `split-flag` | Two functions, or an enum the caller names, in place of the parameter the body branches on. |
 | `merge-duplicate` | One helper for the repeated steps, with the signature that serves every copy. |
+| `lift` | Move the logic out of the I/O. Split the function into a pure one that takes the value or returns the decision, and a thin one that reads or performs. Name both. Read the ambient source once in `main` or an adapter. |
 | `keep` | Leave it. |
+
+### Added exemptions
+
+The report also lists every added line that opens a way around the compiler's or the
+linter's rule on ambient state: `#[expect(unsafe_code)]`, `#[allow(...)]` on the same lint,
+and an `unsafe` block that sets or removes an environment variable. Each one is a finding
+with no Jev score. An existing exemption is not precedent. Write the `lift` the exemption
+was meant to avoid. If a reader can check a reason the exemption must stay, state that
+reason in the PR body.
 
 `uncertain` lists signals near the threshold on functions long enough to matter: read the
 function and decide. The same finding repeated across thin forwarding implementations of
@@ -141,6 +156,22 @@ can name in a sentence.
 **Reviewing.** The split plan goes in the review body. Each function finding is an inline
 comment with its edit, in the format the reviewing agent's file sets. The score is how you
 found it, not why it should change: the finding argues from the code.
+
+## Retire a signal
+
+Each signal exists because the codebase does not yet carry its convention. When the codebase
+carries it, the signal costs a call and says nothing. Retire a signal when either condition
+holds, and delete its question, its action and its text here.
+
+- **A lint enforces it.** For `ambientInput` in Rust, that is `unsafe_code = "forbid"` and
+  `clippy::disallowed_methods` for `std::env::var`, `std::env::set_var` and
+  `std::env::remove_var` in the workspace lints, with `main` and the named adapter modules
+  as the only exceptions. The compiler then says what the audit said.
+- **Merged work no longer trips it.** Run the scorer over a sample of recently merged pull
+  requests. If the signal flags fewer than 5% of the touched functions for two quarters in a
+  row, the convention is implied by the code.
+
+`decisionTangledWithEffect` has no lint. It retires by the second condition only.
 
 ## Calibration
 

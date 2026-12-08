@@ -27,6 +27,7 @@ import {
   type UnitAction,
   type UnitSignals,
   unitVerdict,
+  addedExemptions,
 } from './scope.ts';
 
 const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
@@ -76,6 +77,26 @@ const UNIT_QUESTIONS = {
     type: 'noul',
     instructions:
       'Does `function` take a parameter whose value switches it between different behaviours, such as a boolean or mode flag, where two functions or an enum would make each call site say what it means?',
+  },
+  ambientInput: {
+    type: 'noul',
+    instructions:
+      'Does `function` read or write the process environment or a mutable global inside its own logic, or read a clock whose value drives a decision, where a parameter, a value composed once in `main`, or a trait implemented by an adapter could carry it, so a test must set state outside the function to reach it?',
+    criteria: {
+      true: 'A call such as `env::var`, `std::env::set_var`, `std::env::remove_var` or a read of a mutable static in a function that also holds logic worth testing, a test helper that mutates the process environment, or a clock read that selects between branches.',
+      false:
+        'The function is `main`, a configuration parser that receives its source as a parameter, a thin adapter whose only job is the read, or a pure transform that uses a clock only for a fallback timestamp.',
+    },
+  },
+  decisionTangledWithEffect: {
+    type: 'noul',
+    instructions:
+      'Does `function` both decide what to do and perform it, so a test cannot check the decision without running the effect, where a pure function returning the decision as a value or an enum, called by a thin function that performs it, would let a test pass a value and read a value?',
+    criteria: {
+      true: 'Branching on parsed or measured input interleaved with network, disk or queue calls, or a retry, routing or batching rule that only runs against a live client.',
+      false:
+        'The function only performs one effect, already takes its decision as a parameter, or is a retry loop around calls to a trait, because a fake of that trait already lets a test drive the loop.',
+    },
   },
   duplicate: {
     type: 'noul',
@@ -214,6 +235,8 @@ async function scoreUnits(units: FunctionUnit[]) {
       invariantInProse: noulOf(answers, 'invariantInProse')!,
       flagParameter: noulOf(answers, 'flagParameter')!,
       duplicate: noulOf(answers, 'duplicate'),
+      ambientInput: noulOf(answers, 'ambientInput')!,
+      decisionTangledWithEffect: noulOf(answers, 'decisionTangledWithEffect')!,
     };
     const { text: _text, ...shape } = unit;
     return { ...shape, signals, ...unitVerdict(signals, unit) };
@@ -322,6 +345,7 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
     files: fileScopes,
     pieces: pieces.map(({ diff: _diff, addedText: _added, ...piece }) => piece),
     functions: scoredUnits,
+    exemptions: addedExemptions(files),
   };
 }
 
@@ -358,15 +382,22 @@ function renderText(report: Awaited<ReturnType<typeof audit>>): string {
       );
     }
   }
+  if (report.exemptions.length > 0) {
+    out.push('', 'Added exemptions (each needs a lift, or a reason a reader can check):');
+    for (const exemption of report.exemptions) {
+      out.push(`  ${exemption.path}:${exemption.line} ${exemption.text}`);
+    }
+  }
   out.push('', 'Functions:');
   for (const unit of report.functions) {
     if (!needsDecision(unit)) {
       continue;
     }
-    const { severalJobs, invariantInProse, flagParameter, duplicate } = unit.signals;
+    const { severalJobs, invariantInProse, flagParameter, duplicate, ambientInput, decisionTangledWithEffect } =
+      unit.signals;
     out.push(
       `  ${unit.path}:${unit.startLine}-${unit.endLine} ${unit.name} [${unit.actions.join(', ')}]${unit.uncertain.length ? ` uncertain: ${unit.uncertain.join(', ')}` : ''}`,
-      `    several-jobs ${severalJobs.toFixed(2)} invariant-in-prose ${invariantInProse.toFixed(2)} flag ${flagParameter.toFixed(2)} duplicate ${fmt(duplicate)} | ${unit.bodyLines} lines, ${unit.params} params, nesting ${unit.maxNesting}, ${unit.commentLines} comment lines`,
+      `    several-jobs ${severalJobs.toFixed(2)} invariant-in-prose ${invariantInProse.toFixed(2)} flag ${flagParameter.toFixed(2)} duplicate ${fmt(duplicate)} ambient-input ${ambientInput.toFixed(2)} decision-with-effect ${decisionTangledWithEffect.toFixed(2)} | ${unit.bodyLines} lines, ${unit.params} params, nesting ${unit.maxNesting}, ${unit.commentLines} comment lines`,
     );
   }
   return out.join('\n');
@@ -407,13 +438,15 @@ async function calibrate(file: string): Promise<string> {
       invariantInProse: noulOf(answers, 'invariantInProse')!,
       flagParameter: noulOf(answers, 'flagParameter')!,
       duplicate: noulOf(answers, 'duplicate'),
+      ambientInput: noulOf(answers, 'ambientInput')!,
+      decisionTangledWithEffect: noulOf(answers, 'decisionTangledWithEffect')!,
     };
     const { actions, uncertain } = unitVerdict(signals, unit);
     const expectKeep = labelled.expect.includes('keep');
     const agrees = expectKeep ? actions.includes('keep') : !actions.includes('keep');
     return {
       agrees,
-      line: `${labelled.name}: expect [${labelled.expect}] got [${actions}]${uncertain.length ? ` ?${uncertain}` : ''}\n     several-jobs ${signals.severalJobs.toFixed(2)} invariant-in-prose ${signals.invariantInProse.toFixed(2)} flag ${signals.flagParameter.toFixed(2)} duplicate ${signals.duplicate?.toFixed(2) ?? '-'} | ${unit.bodyLines} lines`,
+      line: `${labelled.name}: expect [${labelled.expect}] got [${actions}]${uncertain.length ? ` ?${uncertain}` : ''}\n     several-jobs ${signals.severalJobs.toFixed(2)} invariant-in-prose ${signals.invariantInProse.toFixed(2)} flag ${signals.flagParameter.toFixed(2)} duplicate ${signals.duplicate?.toFixed(2) ?? '-'} ambient-input ${signals.ambientInput.toFixed(2)} decision-with-effect ${signals.decisionTangledWithEffect.toFixed(2)} | ${unit.bodyLines} lines`,
     };
   });
   const agreed = lines.filter((result) => result.agrees).length;
@@ -447,7 +480,7 @@ if (values.calibrate) {
     values.concerns ? (JSON.parse(readFileSync(values.concerns, 'utf8')) as Concern[]) : undefined,
   );
   process.stdout.write(`${values.text ? renderText(report) : JSON.stringify(report, null, 2)}\n`);
-  if (values.check && (report.summary.verdict !== 'one-problem' || report.functions.some(needsDecision))) {
+  if (values.check && (report.summary.verdict !== 'one-problem' || report.functions.some(needsDecision) || report.exemptions.length > 0)) {
     process.exitCode = EXIT_NEEDS_DECISION;
   }
 }

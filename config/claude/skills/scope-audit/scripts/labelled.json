@@ -69,7 +69,7 @@
     "name": "fb-soft-assert __should_panic",
     "path": "src/lib.rs",
     "code": "pub fn __should_panic() -> bool {\n    static SHOULD_PANIC: OnceLock<bool> = OnceLock::new();\n    *SHOULD_PANIC.get_or_init(|| match std::env::var_os(\"SOFT_ASSERT_PANIC\") {\n        None => cfg!(debug_assertions),\n        Some(s) if s == \"auto\" => cfg!(debug_assertions),\n        Some(s) if s == \"always\" => true,\n        Some(s) if s == \"never\" => false,\n        Some(s) => {\n            panic!(\"Expected SOFT_ASSERT_PANIC to be 'auto', 'always' or 'never', but got {s:?}\")\n        }\n    })\n}",
-    "expect": ["keep"]
+    "expect": ["lift"]
   },
   {
     "kind": "function",
@@ -125,7 +125,7 @@
     "name": "ui-base storage reducer",
     "path": "src/hooks/storage.tsx",
     "code": "  const reducer = <T extends {}>(state: Record<string, T>, action: { key: string; value: T }) => {\n    if (typeof window !== 'undefined') {\n      if (action.value === null || action.value === undefined) {\n        window[storage].removeItem(action.key);\n      } else {\n        window[storage].setItem(action.key, JSON.stringify(action.value));\n      }\n    }\n\n    return {\n      ...state,\n      [action.key]: action.value,\n    };\n  };",
-    "expect": ["keep"]
+    "expect": ["lift"]
   },
   {
     "kind": "function",
@@ -195,5 +195,40 @@
     "path": "src/report.ts",
     "code": "export function renderReport(report: Report, verbose: boolean): string {\n  if (verbose) {\n    return report.rows.map((row) => `${row.path}: ${row.score.toFixed(2)} ${row.reasons.join(', ')}`).join('\\n');\n  }\n  return `${report.rows.length} rows, ${report.flagged} flagged`;\n}",
     "expect": ["split-flag"]
+  },
+  {
+    "kind": "function",
+    "name": "nest#23732 positive_from_env: parse rule reads the process environment",
+    "path": "libraries/rust/fb-influxdb-utils/src/flight_sql_connection.rs",
+    "code": "fn positive_from_env<T: FromStr>(name: &str) -> anyhow::Result<Option<T>>\nwhere\n    T::Err: std::error::Error + Send + Sync + 'static,\n{\n    match env::var(name) {\n        Ok(value) => value\n            .parse()\n            .map(Some)\n            .with_context(|| format!(\"{name} must be a positive integer\")),\n        Err(_) => Ok(None),\n    }\n}",
+    "expect": ["lift"]
+  },
+  {
+    "kind": "function",
+    "name": "nest#23732 TestEnv::unset: test helper mutates the process environment",
+    "path": "libraries/rust/fb-influxdb-utils/src/lib.rs",
+    "code": "        #[expect(\n            unsafe_code,\n            clippy::undocumented_unsafe_blocks,\n            reason = \"TODO: grandfathered\"\n        )]\n        fn unset(&mut self, key: &str) {\n            unsafe { env::remove_var(key) };\n        }",
+    "expect": ["lift"]
+  },
+  {
+    "kind": "function",
+    "name": "synthetic: parse rule takes its source as a parameter",
+    "path": "src/config.rs",
+    "code": "fn positive<T: FromStr>(lookup: impl Fn(&str) -> Option<String>, name: &str) -> anyhow::Result<Option<T>>\nwhere\n    T::Err: std::error::Error + Send + Sync + 'static,\n{\n    match lookup(name) {\n        Some(value) => value\n            .parse()\n            .map(Some)\n            .with_context(|| format!(\"{name} must be a positive integer\")),\n        None => Ok(None),\n    }\n}",
+    "expect": ["keep"]
+  },
+  {
+    "kind": "function",
+    "name": "nest sqs_reader send_to_dlq: logic over a trait seam",
+    "path": "libraries/rust/fb-sqs-reader-utils/src/sqs_reader.rs",
+    "code": "pub async fn send_to_dlq(\n    sqs_reader: &dyn SqsReader,\n    dlq_url: &str,\n    messages: Vec<DLQInput>,\n) -> Result<BatchResult> {\n    let messages_to_send: Vec<SendMessage> = messages\n        .iter()\n        .map(|m| SendMessage {\n            id: m.receipt_handle.clone(),\n            body: m\n                .message_body\n                .clone()\n                .unwrap_or_else(|| \"No message body\".to_string()),\n        })\n        .collect();\n\n    let send_result = sqs_reader.send_messages(dlq_url, messages_to_send).await?;\n\n    let delete_result = sqs_reader\n        .delete_message_batch(send_result.successful.clone())\n        .await?;\n\n    let failed: Vec<String> = send_result\n        .failed\n        .into_iter()\n        .chain(delete_result.failed)\n        .collect();\n\n    Ok(BatchResult {\n        successful: delete_result.successful,\n        failed,\n    })\n}",
+    "expect": ["keep"]
+  },
+  {
+    "kind": "function",
+    "name": "synthetic: retry rule fused with the client call and the clock",
+    "path": "src/poll.rs",
+    "code": "async fn poll_once(client: &Client, state: &mut PollState) -> Result<()> {\n    let waited = Instant::now().duration_since(state.last_poll);\n    if waited < Duration::from_millis(std::env::var(\"POLL_MIN_MS\")?.parse()?) {\n        return Ok(());\n    }\n    let batch = client.receive().await?;\n    if batch.len() > 10 && state.failures > 2 {\n        client.backoff(state.failures).await?;\n    } else if batch.is_empty() {\n        state.failures += 1;\n    } else {\n        state.failures = 0;\n        client.delete(&batch).await?;\n    }\n    state.last_poll = Instant::now();\n    Ok(())\n}",
+    "expect": ["lift"]
   }
 ]
