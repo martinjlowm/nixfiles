@@ -221,7 +221,7 @@ and carries what is worth keeping for the reviewer but not for `git log`:
 - **evidence**: a before and after that shows the change works. A screenshot (via
   `image-upload`) when the change is visual, otherwise the test that failed before and passes
   now, or the command output that changed. Then what you ran it against and what is still
-  unverified,
+  unverified. The `scope-audit` report lists the kinds of evidence the change owes,
 - worked examples, sample payloads, and diagrams too large for the body.
 
 When you open a PR, move such material out of the body into this comment rather than

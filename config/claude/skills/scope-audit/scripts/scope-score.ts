@@ -17,6 +17,10 @@ import {
   type ConcernOrder,
   concernOrder,
   DEFAULT_THRESHOLDS,
+  EVIDENCE_TRIGGERS,
+  type EvidenceKind,
+  type EvidenceTrigger,
+  evidenceOwed,
   type FileDiff,
   type FunctionUnit,
   functionsTouched,
@@ -113,7 +117,67 @@ type HunkState = {
   existing_items?: string[];
 };
 
+const TRIGGER_QUESTIONS: Record<
+  EvidenceTrigger,
+  { type: 'noul'; instructions: string; criteria?: { true: string; false: string } }
+> = {
+  behaviour: {
+    type: 'noul',
+    instructions:
+      'Does `diff` change what the code does when it runs, as opposed to a change to comments, documentation, formatting, names or types alone?',
+  },
+  performance: {
+    type: 'noul',
+    instructions:
+      'Is the purpose of `diff` to change speed, memory use or cost, or does `diff` add work to a path that runs for every request, row or message?',
+    criteria: {
+      true: 'A cache, a batch, an index, a pool, a buffer size, a concurrency limit, a faster algorithm, or a new query, loop, allocation or lock on a hot path.',
+      false: 'A feature, a fix, configuration, infrastructure or wiring whose speed nobody would measure.',
+    },
+  },
+  outsideInput: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add or change hand-written code that parses, decodes or validates bytes or text from outside the process, such as a request body, a file, a queue message or user input?',
+    criteria: {
+      true: 'A tokenizer, a decoder, a format reader, length or offset arithmetic on outside bytes, or a manual walk over a parsed document.',
+      false:
+        'The input goes to a library or a derived deserializer and the code uses the typed result, or the input is configuration that the operator controls.',
+    },
+  },
+  userVisible: {
+    type: 'noul',
+    instructions:
+      'Does `diff` change what a person sees or does in a user interface: a page, a component, a style, the copy or an interaction?',
+  },
+  operational: {
+    type: 'noul',
+    instructions:
+      'Does `diff` change how a system is built, deployed, configured or started: infrastructure, a CI workflow, a build or Nix expression, a container image, a script or a service start?',
+  },
+};
+
+const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
+  test: 'a test that fails without the change and passes with it',
+  benchmark: 'benchmark figures before and after, with the command',
+  runtimeTrace: 'a dial9 trace before and after, with the red flag scan of each',
+  fuzz: 'a fuzz or property test run, with its duration and what it found',
+  userStory: 'the story in the description, walked in the running system',
+  screenshot: 'screenshots before and after',
+  log: 'the command and its output from a real run',
+};
+
 const DESCRIPTION_QUESTIONS = {
+  describesUserStory: {
+    type: 'noul',
+    instructions:
+      'Does `description` state a behaviour that a user or an operator can perform or observe in the running system?',
+    criteria: {
+      true: 'A user can now do something, sees something different, or no longer meets a failure. An operator runs a command or a deployment that behaves differently.',
+      false:
+        'A change that nobody can observe from outside the code: a refactor, a rename, a dependency bump, documentation or a test.',
+    },
+  },
   multipleProblems: {
     type: 'noul',
     instructions:
@@ -208,7 +272,9 @@ async function askJev(state: unknown, questions: Record<string, unknown>): Promi
 const noulOf = (answers: Record<string, Answer>, name: string) =>
   (answers[name] as { noul: number } | undefined)?.noul ?? null;
 
-async function askHunk(state: HunkState): Promise<HunkSignals> {
+type HunkAnswers = HunkSignals & { triggers: Record<EvidenceTrigger, number> };
+
+async function askHunk(state: HunkState): Promise<HunkAnswers> {
   const criteria: Record<string, string> = { ...ACTION_CRITERIA };
   if (state.single_use_items?.length) {
     criteria.inline = INLINE_CRITERION;
@@ -218,6 +284,7 @@ async function askHunk(state: HunkState): Promise<HunkSignals> {
   }
   const answers = await askJev(state, {
     ...PART_QUESTIONS,
+    ...TRIGGER_QUESTIONS,
     action: {
       type: 'choice',
       instructions:
@@ -229,6 +296,10 @@ async function askHunk(state: HunkState): Promise<HunkSignals> {
   return {
     action: { choice: action.choice, confidence: action.confidence },
     parts: Object.fromEntries(MOVING_PARTS.map((part) => [part, noulOf(answers, part)!])) as Record<MovingPart, number>,
+    triggers: Object.fromEntries(EVIDENCE_TRIGGERS.map((trigger) => [trigger, noulOf(answers, trigger)!])) as Record<
+      EvidenceTrigger,
+      number
+    >,
   };
 }
 
@@ -355,9 +426,12 @@ type ScoredHunk = {
   finding: HunkFinding;
   singleUseItems: string[];
   existingItems: string[];
+  triggers: Record<EvidenceTrigger, number>;
 };
 
-async function scoreHunks(repo: string, files: FileDiff[], description: string) {
+const isNoise = (hunk: ScoredHunk) => hunk.finding.action === 'split' || hunk.finding.action === 'revert';
+
+async function scoreHunks(repo: string, files: FileDiff[], description: string, describesUserStory: number | null) {
   const hunks = files
     .flatMap((file) =>
       file.hunks.map((hunk) => ({
@@ -378,7 +452,7 @@ async function scoreHunks(repo: string, files: FileDiff[], description: string) 
     const evidence = layers.map((name) => itemEvidence(name, { path: piece.path, lines: addedLines }, occurrences));
     const singleUseItems = evidence.filter((item) => item.uses === 1).map((item) => item.name);
     const existingItems = evidence.flatMap((item) => item.definedElsewhere.map((site) => `${item.name} at ${site}`));
-    const signals = await askHunk({
+    const { triggers, ...signals } = await askHunk({
       description: description.slice(0, DESCRIPTION_CHARS_MAX),
       file: piece.path,
       diff: piece.diff,
@@ -393,9 +467,14 @@ async function scoreHunks(repo: string, files: FileDiff[], description: string) 
       finding: hunkFinding(signals),
       singleUseItems,
       existingItems,
+      triggers,
     };
   });
-  return { ...snrOf(scored), hunks: scored, hunksNotJudged: hunks.length - judged.length };
+  const evidence = evidenceOwed(
+    scored.flatMap((hunk, index) => (isNoise(hunk) ? [] : [{ ...hunk, addedText: judged[index].piece.addedText }])),
+    describesUserStory,
+  );
+  return { ...snrOf(scored), hunks: scored, hunksNotJudged: hunks.length - judged.length, evidence };
 }
 
 async function scoreUnits(units: FunctionUnit[]) {
@@ -451,9 +530,11 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
   const handLines = fileScopes.reduce((sum, file) => sum + file.handLines, 0);
 
   let multipleProblems: number | null = null;
+  let describesUserStory: number | null = null;
   if (body) {
     const answers = await askJev({ description: body }, DESCRIPTION_QUESTIONS);
     multipleProblems = noulOf(answers, 'multipleProblems');
+    describesUserStory = noulOf(answers, 'describesUserStory');
   }
 
   let linesByConcern: Map<string, number> | null = null;
@@ -502,6 +583,7 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
         repo,
         files.filter((file) => handWrittenPaths.has(file.path)),
         body,
+        describesUserStory,
       )
     : null;
 
@@ -586,6 +668,15 @@ function renderSnr(snr: NonNullable<Awaited<ReturnType<typeof audit>>['snr']>): 
     withAction('look'),
     (hunk) => `${where(hunk)} (${hunk.signals.action.choice} ${hunk.signals.action.confidence.toFixed(2)})`,
   );
+  if (snr.evidence.length > 0) {
+    out.push('', 'Evidence the reviewer needs:');
+    for (const { kind, sites, note } of snr.evidence) {
+      out.push(`  ${kind}: ${EVIDENCE_LABELS[kind]}${note ? ` (${note})` : ''}`);
+      if (sites.length > 0) {
+        out.push(`    ${sites.join(', ')}`);
+      }
+    }
+  }
   return out;
 }
 
@@ -662,7 +753,8 @@ async function calibrate(file: string): Promise<string> {
   const cases = JSON.parse(readFileSync(file, 'utf8')) as LabelledCase[];
   const lines = await mapLimited(cases, CONCURRENCY, async (labelled) => {
     if (labelled.kind === 'description') {
-      const answers = await askJev({ description: labelled.description }, DESCRIPTION_QUESTIONS);
+      const { multipleProblems } = DESCRIPTION_QUESTIONS;
+      const answers = await askJev({ description: labelled.description }, { multipleProblems });
       const multiple = noulOf(answers, 'multipleProblems')!;
       const got = multiple >= DEFAULT_THRESHOLDS.flag ? 'split' : 'one-problem';
       return {

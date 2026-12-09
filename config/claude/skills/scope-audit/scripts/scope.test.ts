@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   addedExemptions,
   concernOrder,
+  evidenceOwed,
   functionsTouched,
   type HunkFinding,
   hunkFinding,
@@ -396,5 +397,72 @@ describe('layersDefined', () => {
       ['RetryStrategy', 'Options'],
     );
     assert.deepEqual(layersDefined('docs/setup.md', 'type String here'), []);
+  });
+});
+
+describe('evidenceOwed', () => {
+  const quiet = { behaviour: 0.1, performance: 0.1, outsideInput: 0.1, userVisible: 0.1, operational: 0.1 };
+  const hunk = (path: string, addedText: string, triggers: Partial<typeof quiet>) => ({
+    path,
+    line: 10,
+    addedText,
+    triggers: { ...quiet, ...triggers },
+  });
+
+  it('owes nothing for a change that alters no behaviour', () => {
+    assert.deepEqual(evidenceOwed([hunk('docs/readme.md', 'A new paragraph.', {})], 0.1), []);
+  });
+
+  it('owes a test for a behaviour change and says when the change adds none', () => {
+    const fix = hunk('src/session.ts', 'if (expiresAt - now < MARGIN_MS) {', { behaviour: 0.9 });
+    assert.deepEqual(evidenceOwed([fix], null), [
+      { kind: 'test', sites: ['src/session.ts:10'], note: 'the change adds no test' },
+    ]);
+    const test = hunk('src/session.test.ts', "it('refreshes early', () => {});", { behaviour: 0.9 });
+    assert.deepEqual(evidenceOwed([fix, test], null), [{ kind: 'test', sites: ['src/session.ts:10'] }]);
+  });
+
+  it('owes a runtime trace only for Rust that changes async behaviour', () => {
+    const asyncChange = hunk('src/poll.rs', 'let batch = client.receive().await?;', { behaviour: 0.9 });
+    const syncChange = hunk('src/parse.rs', 'let value = input.trim();', { behaviour: 0.9 });
+    const kinds = (hunks: ReturnType<typeof hunk>[]) => evidenceOwed(hunks, null).map((entry) => entry.kind);
+    assert.deepEqual(kinds([asyncChange]), ['test', 'runtimeTrace']);
+    assert.deepEqual(kinds([syncChange]), ['test']);
+    assert.deepEqual(kinds([hunk('src/poll.rs', '// awaits the batch: .await', {})]), []);
+  });
+
+  it('owes a run log and no test for a behaviour change in a Nix file', () => {
+    const module = hunk('modules/builder.nix', 'services.builder.enable = true;', { behaviour: 0.9, operational: 0.9 });
+    assert.deepEqual(
+      evidenceOwed([module], 0.9).map((entry) => entry.kind),
+      ['log', 'userStory'],
+    );
+  });
+
+  it('owes no user story when no hunk changes behaviour', () => {
+    assert.deepEqual(evidenceOwed([hunk('docs/fleet.md', 'Name the token.', {})], 0.95), []);
+  });
+
+  it('maps each trigger to its kind and adds the user story from the description', () => {
+    const owed = evidenceOwed(
+      [
+        hunk('src/cache.rs', 'cache.insert(key, value);', { behaviour: 0.8, performance: 0.8 }),
+        hunk('src/decode.rs', 'serde_json::from_slice(body)', { outsideInput: 0.8 }),
+        hunk('src/Button.tsx', '<button className="primary">', { userVisible: 0.8 }),
+        hunk('infrastructure/stack.ts', 'new ecs.FargateService(this, id)', { operational: 0.8 }),
+      ],
+      0.9,
+    );
+    assert.deepEqual(
+      owed.map((entry) => [entry.kind, entry.sites]),
+      [
+        ['test', ['src/cache.rs:10']],
+        ['benchmark', ['src/cache.rs:10']],
+        ['fuzz', ['src/decode.rs:10']],
+        ['screenshot', ['src/Button.tsx:10']],
+        ['log', ['infrastructure/stack.ts:10']],
+        ['userStory', []],
+      ],
+    );
   });
 });
