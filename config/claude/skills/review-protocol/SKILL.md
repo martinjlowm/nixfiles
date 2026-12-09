@@ -119,7 +119,9 @@ The comment reads as `martinjlowm` talking to a colleague: plain, direct and sho
 - If the reason for a choice is unclear, ask what it is for: "What does the second
   `replace` guard against?"
 - A request to remove or undo something names what goes in its place.
-- Caveats open with "Mind that". Name the person nowhere; "you" is enough.
+- State a caveat as a plain sentence. Write "Mind that" only if the author will probably
+  misread the code without the caveat, and at most once per comment.
+- Name the person nowhere. "You" is enough.
 - No emoji, no exclamation marks, no "would be nice" or "consider". A `nit` opens with
   "Optional:".
 

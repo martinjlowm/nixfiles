@@ -16,7 +16,9 @@ are the kernel's
 applied to GitHub, with the PR comment as the part below the `---` line.
 
 Apply this skill to every PR you open or touch. Older merged history capitalises titles and
-carries `@handle`s. Follow the rules here, not that corpus.
+carries `@handle`s. It also joins clauses with " - " and uses parentheses, which the writing
+rules ban. Follow the rules here, not that corpus. Take only its length, its "we" and its
+hedges.
 
 ## Modes
 
@@ -68,7 +70,8 @@ gh pr diff <number> --repo <owner>/<repo>
 ### Open on the problem
 
 - **One or two sentences of problem, then the change in one sentence.** The problem is a fact
-  about the code, not a story about the week.
+  about the code, not a story about the week. The incident timeline, account ids,
+  timestamps and invocation counts go in the issue or the comment.
 - **Name the constraint that shaped the change** where the code would otherwise look wrong:
   the upstream bug, the format that cannot break, the limit. A rejected alternative earns a
   clause only if a future reader would otherwise "fix" the code back to it.
@@ -119,26 +122,41 @@ gh issue edit <number> --repo <owner>/<repo> --type Task
 
 ## How it sounds
 
-Three registers, one per job:
+Four registers, one per job:
 
 - **What the change does:** imperative, the code as subject. "Reject device ids that crashed
   sync."
 - **What was wrong:** past tense, whatever subject is true. "The shared cloud started running
   out of memory."
+- **What the team decided, needs or expects:** "we". "We cannot have circular dependencies in
+  our infrastructure." "If we want the Rust version to be primary later, we can flip the
+  imports."
 - **What you did, measured or do not know:** first person. "I ran `yarn cdk diff` on both
   stacks, and only the second showed a diff." This register lives mostly in the comment.
 
-Four openers carry the paragraph order and keep colon splices out:
+Contractions stay. Honest hedges ("presumably", "I think", "I'm not sure if") stay.
+Laundering one into confidence is a defect.
 
-| Opener | Job |
+### Openers are spice, not structure
+
+Paragraphs follow from their content, not from a template. The problem and the change can
+share one paragraph: "The `hardwareId` check was too defensive. Skip the dialog if the API
+returns no valid response."
+
+Four phrases occur in the author's own writing, each rarely:
+
+| Phrase | Use it only when |
 | --- | --- |
-| `Now,` | Turns from the problem to the change. |
-| `Instead,` | Introduces the simpler alternative. |
-| `Mind that` | Introduces the cost or caveat. |
-| `Turns out` | Opens a corrected assumption. |
+| `Now,` | A long problem paragraph needs a marked turn to the change. |
+| `Instead,` | The sentence before names the approach this one replaces. |
+| `Mind that` | The reader will probably draw a wrong conclusion that the next sentence prevents. |
+| `Turns out` | The finding contradicts what the code or the team assumed. |
 
-Contractions stay. Honest hedges ("presumably", "AFAIK", "I'm not sure if") stay; laundering
-one into confidence is a defect.
+- **One of these phrases per body, at most.** Most bodies use none.
+- **A cost is not a caveat.** State the cost as a plain sentence: "Each poller holds one
+  streamed object in memory, about 21 MB." Keep `Mind that` for the misreading: "Mind that
+  device != data source, so they still have access to data."
+- **Never open two consecutive paragraphs with one of these phrases.**
 
 ## Length and shape
 
@@ -164,8 +182,8 @@ the diff and, a year later, see why it exists.
 - **State the assumption, not the arithmetic.** If the change narrows scope, the
   load-bearing sentence is the invariant that makes the narrower scope sufficient.
 - **Every change states its cost.** What was traded for the gain: the memory the batch
-  holds, the staleness the cache allows, the duplicate effect of a retry. `Mind that`
-  carries it.
+  holds, the staleness the cache allows, the duplicate effect of a retry. One sentence
+  usually carries it.
 - **Name things as the code names them**, so a reader can grep for them. Dates are absolute,
   `2026-07-28`, never "last month".
 
@@ -194,9 +212,8 @@ The shared cloud ran out of memory during ingest bursts, because every
 cache miss in `get_device` inserted into the device cache however full it
 was.
 
-Now, skip the insert while the cache sits above `HIGH_WATER_MARK`. Mind
-that misses past the mark go to DynamoDB every time until the cache
-drains.
+Skip the insert while the cache sits above `HIGH_WATER_MARK`. Misses
+past the mark go to DynamoDB every time until the cache drains.
 
 ```diff
  get_device(id)
