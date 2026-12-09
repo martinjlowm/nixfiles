@@ -25,9 +25,12 @@ import {
   type HunkSignals,
   hunkFinding,
   isGenerated,
+  itemEvidence,
+  layersDefined,
   MOVING_PARTS,
   type MovingPart,
   mechanicalLines,
+  type Occurrence,
   parseDiff,
   type ScopeVerdict,
   scopeVerdict,
@@ -50,6 +53,7 @@ const HUNK_PIECES_LINES_MIN = 120;
 // The largest hunks are judged first, and the report says how many were left out.
 const HUNKS_MAX = 150;
 const DESCRIPTION_CHARS_MAX = 4000;
+const LAYER_NAMES_MAX = 200;
 
 const PART_QUESTIONS: Record<MovingPart, { type: 'noul'; instructions: string }> = {
   dependency: {
@@ -96,10 +100,17 @@ const ACTION_CRITERIA: Record<'keep' | 'split' | 'revert' | 'hardcode', string> 
   hardcode:
     'Serves the stated goal, and adds an option, flag or parameter that nothing in `diff` sets to a second value, so a constant would do.',
 };
+const INLINE_CRITERION =
+  'Serves the stated goal, and adds an item listed in `single_use_items`, a layer the repository uses in one place, so its code could sit at that place.';
+const REUSE_CRITERION =
+  'Adds a second copy of an item that `existing_items` shows the repository already defines at the path shown, where the change could use the existing one.';
+
 type HunkState = {
   description: string;
   file: string;
   diff: string;
+  single_use_items?: string[];
+  existing_items?: string[];
 };
 
 const DESCRIPTION_QUESTIONS = {
@@ -198,13 +209,20 @@ const noulOf = (answers: Record<string, Answer>, name: string) =>
   (answers[name] as { noul: number } | undefined)?.noul ?? null;
 
 async function askHunk(state: HunkState): Promise<HunkSignals> {
+  const criteria: Record<string, string> = { ...ACTION_CRITERIA };
+  if (state.single_use_items?.length) {
+    criteria.inline = INLINE_CRITERION;
+  }
+  if (state.existing_items?.length) {
+    criteria.reuse = REUSE_CRITERION;
+  }
   const answers = await askJev(state, {
     ...PART_QUESTIONS,
     action: {
       type: 'choice',
       instructions:
         'What should become of the change to `file`, shown in `diff`, in a pull request whose only goal is the one `description` states? Judge the change against that goal alone. A change that is good on its own, and that the goal does not need, does not belong.',
-      criteria: ACTION_CRITERIA,
+      criteria,
     },
   });
   const action = answers.action as { choice: HunkAction; confidence: number };
@@ -295,25 +313,77 @@ function piecesOf(file: FileDiff, handLines: number): Piece[] {
   return file.hunks.map((hunk) => hunkPiece(file.path, hunk));
 }
 
+/** Every line of the repository that mentions one of `names` as a whole word. */
+function grepOccurrences(repo: string, names: string[]): Occurrence[] {
+  if (names.length === 0) {
+    return [];
+  }
+  let output: string;
+  try {
+    output = execFileSync(
+      'git',
+      [
+        '-C',
+        repo,
+        'grep',
+        '-n',
+        '-w',
+        '-F',
+        '-I',
+        '-z',
+        '--no-color',
+        '--untracked',
+        ...names.flatMap((name) => ['-e', name]),
+      ],
+      { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+  } catch {
+    // No match, or no repository to search. Either way `inline` and `reuse` are not offered.
+    return [];
+  }
+  return output.split('\n').flatMap((row) => {
+    const [path, line, ...text] = row.split('\0');
+    return text.length > 0 ? [{ path, line: Number(line), text: text.join('\0') }] : [];
+  });
+}
+
 type ScoredHunk = {
   path: string;
   line: number;
   lines: number;
   signals: HunkSignals;
   finding: HunkFinding;
+  singleUseItems: string[];
+  existingItems: string[];
 };
 
-async function scoreHunks(files: FileDiff[], description: string) {
+async function scoreHunks(repo: string, files: FileDiff[], description: string) {
   const hunks = files
-    .flatMap((file) => file.hunks.map((hunk) => hunkPiece(file.path, hunk)))
-    .filter((piece) => piece.lines > 0)
-    .sort((a, b) => b.lines - a.lines);
-  const judged = hunks.slice(0, HUNKS_MAX);
-  const scored = await mapLimited(judged, CONCURRENCY, async (piece): Promise<ScoredHunk> => {
+    .flatMap((file) =>
+      file.hunks.map((hunk) => ({
+        piece: hunkPiece(file.path, hunk),
+        addedLines: new Set(hunk.lines.filter((line) => line.kind === '+').map((line) => line.newLine!)),
+      })),
+    )
+    .filter(({ piece }) => piece.lines > 0)
+    .sort((a, b) => b.piece.lines - a.piece.lines);
+  const judged = hunks
+    .slice(0, HUNKS_MAX)
+    .map((hunk) => ({ ...hunk, layers: layersDefined(hunk.piece.path, hunk.piece.addedText) }));
+  const occurrences = grepOccurrences(
+    repo,
+    [...new Set(judged.flatMap((hunk) => hunk.layers))].slice(0, LAYER_NAMES_MAX),
+  );
+  const scored = await mapLimited(judged, CONCURRENCY, async ({ piece, addedLines, layers }): Promise<ScoredHunk> => {
+    const evidence = layers.map((name) => itemEvidence(name, { path: piece.path, lines: addedLines }, occurrences));
+    const singleUseItems = evidence.filter((item) => item.uses === 1).map((item) => item.name);
+    const existingItems = evidence.flatMap((item) => item.definedElsewhere.map((site) => `${item.name} at ${site}`));
     const signals = await askHunk({
       description: description.slice(0, DESCRIPTION_CHARS_MAX),
       file: piece.path,
       diff: piece.diff,
+      ...(singleUseItems.length ? { single_use_items: singleUseItems } : {}),
+      ...(existingItems.length ? { existing_items: existingItems } : {}),
     });
     return {
       path: piece.path,
@@ -321,6 +391,8 @@ async function scoreHunks(files: FileDiff[], description: string) {
       lines: piece.lines,
       signals,
       finding: hunkFinding(signals),
+      singleUseItems,
+      existingItems,
     };
   });
   return { ...snrOf(scored), hunks: scored, hunksNotJudged: hunks.length - judged.length };
@@ -427,6 +499,7 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
   const handWrittenPaths = new Set(fileScopes.filter((scope) => scope.handLines > 0).map((scope) => scope.path));
   const snr = body?.trim()
     ? await scoreHunks(
+        repo,
         files.filter((file) => handWrittenPaths.has(file.path)),
         body,
       )
@@ -495,11 +568,14 @@ function renderSnr(snr: NonNullable<Awaited<ReturnType<typeof audit>>['snr']>): 
   const withAction = (action: HunkFinding['action']) => snr.hunks.filter((hunk) => hunk.finding.action === action);
   group('Move to its own pull request', withAction('split'), (hunk) => `${where(hunk)} ${confidence(hunk)}`);
   group('Drop from this change', withAction('revert'), (hunk) => `${where(hunk)} ${confidence(hunk)}`);
-  group(
-    'Simplify',
-    withAction('hardcode'),
-    (hunk) => `${where(hunk)}: use a constant in place of the option ${confidence(hunk)}`,
-  );
+  group('Simplify', [...withAction('inline'), ...withAction('hardcode'), ...withAction('reuse')], (hunk) => {
+    const fix = {
+      inline: `inline ${hunk.singleUseItems.join(', ')}, which has one use`,
+      hardcode: 'use a constant in place of the option',
+      reuse: `use the existing ${hunk.existingItems.join(', ')}`,
+    }[hunk.finding.action as 'inline' | 'hardcode' | 'reuse'];
+    return `${where(hunk)}: ${fix} ${confidence(hunk)}`;
+  });
   group(
     'Moving parts the goal needs',
     withAction('keep').filter((hunk) => hunk.finding.parts.length > 0),
@@ -576,6 +652,8 @@ type LabelledCase =
       description: string;
       path: string;
       diff: string;
+      singleUseItems?: string[];
+      existingItems?: string[];
       expect: HunkAction;
     }
   | { kind: 'function'; name: string; path: string; code: string; others?: string[]; expect: UnitAction[] };
@@ -597,6 +675,8 @@ async function calibrate(file: string): Promise<string> {
         description: labelled.description,
         file: labelled.path,
         diff: labelled.diff,
+        ...(labelled.singleUseItems ? { single_use_items: labelled.singleUseItems } : {}),
+        ...(labelled.existingItems ? { existing_items: labelled.existingItems } : {}),
       });
       const { action, parts } = hunkFinding(signals);
       return {

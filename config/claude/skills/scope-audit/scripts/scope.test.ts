@@ -8,6 +8,8 @@ import {
   type HunkFinding,
   hunkFinding,
   isGenerated,
+  itemEvidence,
+  layersDefined,
   type MovingPart,
   mechanicalLines,
   parseDiff,
@@ -345,18 +347,54 @@ describe('snrOf', () => {
   });
 
   it('counts a simplify action as one avoidable part even when no part question flagged it', () => {
-    const snr = snrOf([hunk(100, 'keep'), hunk(10, 'hardcode'), hunk(10, 'hardcode', ['option'])]);
+    const snr = snrOf([hunk(100, 'keep'), hunk(10, 'hardcode'), hunk(10, 'inline', ['abstraction'])]);
     assert.equal(snr.partsAvoidable, 2);
     assert.equal(snr.tier, 'mixed');
-    assert.equal(
-      snrOf([hunk(100, 'keep'), hunk(5, 'hardcode'), hunk(5, 'hardcode'), hunk(5, 'hardcode')]).tier,
-      'noisy',
-    );
+    assert.equal(snrOf([hunk(100, 'keep'), hunk(5, 'hardcode'), hunk(5, 'inline'), hunk(5, 'reuse')]).tier, 'noisy');
   });
 
   it('counts an undecided hunk toward neither noise nor avoidable parts', () => {
     const snr = snrOf([hunk(10, 'keep'), hunk(90, 'look', ['state', 'option', 'abstraction'])]);
     assert.equal(snr.tier, 'focused');
     assert.equal(snr.noiseLines, 0);
+  });
+});
+
+describe('itemEvidence', () => {
+  const defining = { path: 'src/retry.rs', lines: new Set([3]) };
+
+  it('counts uses apart from the definition, imports and comments', () => {
+    const evidence = itemEvidence('RetryStrategy', defining, [
+      { path: 'src/retry.rs', line: 3, text: 'pub trait RetryStrategy {' },
+      { path: 'src/retry.rs', line: 9, text: 'impl RetryStrategy for Fixed {}' },
+      { path: 'src/client.rs', line: 1, text: 'use crate::retry::RetryStrategy;' },
+      { path: 'src/client.rs', line: 4, text: '// RetryStrategy decides the delay.' },
+    ]);
+    assert.deepEqual(evidence, { name: 'RetryStrategy', uses: 1, definedElsewhere: [] });
+  });
+
+  it('reports a definition of the same name outside the hunk', () => {
+    const evidence = itemEvidence('Backoff', defining, [
+      { path: 'src/retry.rs', line: 3, text: 'struct Backoff {' },
+      { path: 'lib/backoff.rs', line: 12, text: 'pub struct Backoff {' },
+      { path: 'src/other.rs', line: 2, text: 'let delay = BackoffPolicy::new();' },
+      { path: 'src/stack.ts', line: 1, text: "import { type Backoff } from './backoff';" },
+      { path: 'docs/retry.md', line: 8, text: 'struct Backoff holds the attempt count.' },
+      { path: 'src/index.ts', line: 3, text: '  type Backoff,' },
+    ]);
+    assert.deepEqual(evidence, { name: 'Backoff', uses: 0, definedElsewhere: ['lib/backoff.rs:12'] });
+  });
+});
+
+describe('layersDefined', () => {
+  it('names type-level items and leaves functions and comments out', () => {
+    assert.deepEqual(
+      layersDefined(
+        'src/retry.rs',
+        '// struct Ghost\npub trait RetryStrategy {}\nfn delay_ms() {}\nexport interface Options {}\nimport { type StackProps } from "cdk";\nimport {\n  type EvidenceKind,\n} from "./scope.ts";',
+      ),
+      ['RetryStrategy', 'Options'],
+    );
+    assert.deepEqual(layersDefined('docs/setup.md', 'type String here'), []);
   });
 });

@@ -286,5 +286,23 @@
     "path": "src/auth/config.ts",
     "diff": " export type AuthConfig = {\n   issuer: string;\n+  /** Milliseconds before expiry at which the token is refreshed. */\n+  refreshMarginMs?: number;\n };\n+\n+export const refreshMarginMs = (config: AuthConfig) => config.refreshMarginMs ?? 60_000;",
     "expect": "hardcode"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: a strategy interface with one implementation and one use",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/auth/refresh-strategy.ts",
+    "diff": "+export interface RefreshStrategy {\n+  shouldRefresh(expiresAt: number, now: number): boolean;\n+}\n+\n+export class MarginRefreshStrategy implements RefreshStrategy {\n+  shouldRefresh(expiresAt: number, now: number): boolean {\n+    return expiresAt - now < 60_000;\n+  }\n+}",
+    "singleUseItems": ["RefreshStrategy", "MarginRefreshStrategy"],
+    "expect": "inline"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: a second Backoff where the repository has one",
+    "description": "fix(auth): retry a failed token refresh with exponential backoff\n\nA single 503 from the identity provider signed the user out. Retry the refresh up to five times, and wait longer before each attempt.",
+    "path": "src/auth/backoff.ts",
+    "diff": "+export class Backoff {\n+  private attempt = 0;\n+  nextDelayMs(): number {\n+    return Math.min(30_000, 500 * 2 ** this.attempt++);\n+  }\n+}",
+    "existingItems": ["Backoff at lib/backoff.ts:12"],
+    "expect": "reuse"
   }
 ]
