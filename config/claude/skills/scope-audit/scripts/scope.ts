@@ -615,7 +615,7 @@ export function addedExemptions(files: FileDiff[]): Exemption[] {
 export const MOVING_PARTS = ['dependency', 'option', 'abstraction', 'state', 'externalCall'] as const;
 export type MovingPart = (typeof MOVING_PARTS)[number];
 
-export type HunkAction = 'keep' | 'split' | 'revert' | 'hardcode';
+export type HunkAction = 'keep' | 'split' | 'revert' | 'inline' | 'hardcode' | 'reuse';
 
 const NOISE_ACTIONS: ReadonlySet<HunkAction | 'look'> = new Set(['split', 'revert']);
 
@@ -686,7 +686,7 @@ export function snrOf(
       noiseLines += hunkLines;
       partsAvoidable += finding.parts.length;
     } else {
-      // `hardcode` names a part to remove, flagged by a part question or not.
+      // `inline`, `hardcode` and `reuse` each name a part to remove, flagged by a part question or not.
       partsAvoidable += Math.max(1, finding.parts.length);
     }
   }
@@ -698,4 +698,69 @@ export function snrOf(
     tier = 'mixed';
   }
   return { tier, lines, noiseLines, signalShare, partsFound, partsAvoidable };
+}
+
+export type Occurrence = { path: string; line: number; text: string };
+
+// A function with one caller is what `extract` asks for, so only a type-level item can be a needless layer.
+const CODE_PATH = /\.(?:rs|[cm]?[jt]sx?)$/;
+// An item keyword opens a definition only at the start of a statement, with no comma after
+// the name. In an import list or in prose it defines nothing.
+const DEFINITION_HEAD = String.raw`^\s*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:abstract\s+)?`;
+const LAYER_DEFINITION = new RegExp(
+  String.raw`${DEFINITION_HEAD}(?:struct|enum|trait|type|class|interface)\s+([A-Za-z_]\w{3,})\b(?!\s*,)`,
+  'gm',
+);
+
+/** Type-level items a hunk's added lines define, as `inline` and `reuse` candidates. */
+export function layersDefined(path: string, addedText: string): string[] {
+  if (!CODE_PATH.test(path)) {
+    return [];
+  }
+  const code = addedText
+    .split('\n')
+    .filter((line) => !/^\s*(\/\/|\/\*|\*|#(?!\[))/.test(line))
+    .map((line) => codeOnly(line, false))
+    .join('\n');
+  return [...new Set([...code.matchAll(LAYER_DEFINITION)].map((match) => match[1]))];
+}
+
+const IMPORT_LINE =
+  /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|mod|import)\s|^\s*export\s+(?:\*|\{)|^\s*type\s+\w+\s*,|^\s*(?:\/\/|\/\*|\*|#(?!\[))/;
+
+export type ItemEvidence = {
+  name: string;
+  uses: number;
+  definedElsewhere: string[];
+};
+
+/**
+ * Counts what the repository says about an item a hunk defines, from the lines
+ * that mention its name. A hunk alone cannot show that an item has one use or
+ * that the repository already holds one like it.
+ */
+export function itemEvidence(
+  name: string,
+  defining: { path: string; lines: ReadonlySet<number> },
+  occurrences: Occurrence[],
+): ItemEvidence {
+  const mention = new RegExp(`\\b${name}\\b`);
+  const definition = new RegExp(
+    String.raw`${DEFINITION_HEAD}(?:async\s+)?(?:struct|enum|trait|type|class|interface|fn|function|const|static)\s+${name}\b(?!\s*,)`,
+  );
+  let uses = 0;
+  const definedElsewhere: string[] = [];
+  for (const occurrence of occurrences) {
+    if (!CODE_PATH.test(occurrence.path) || !mention.test(occurrence.text) || IMPORT_LINE.test(occurrence.text)) {
+      continue;
+    }
+    if (definition.test(occurrence.text)) {
+      if (occurrence.path !== defining.path || !defining.lines.has(occurrence.line)) {
+        definedElsewhere.push(`${occurrence.path}:${occurrence.line}`);
+      }
+    } else {
+      uses++;
+    }
+  }
+  return { name, uses, definedElsewhere };
 }

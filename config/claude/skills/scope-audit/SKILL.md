@@ -77,6 +77,11 @@ one of these actions:
 | `split` | A useful change that serves another goal. | Move it to its own pull request, as step 3 says. |
 | `revert` | Churn that changes no behaviour. | Drop it from the branch. |
 | `hardcode` | An option that nothing sets to a second value. | Replace it with a constant. |
+| `inline` | A type-level layer with one use in the repository. | Put its code at that use. |
+| `reuse` | A second copy of an item the repository defines. | Use the existing item. |
+
+A hunk alone cannot show one use or an existing definition. The scorer offers `inline` and
+`reuse` only when `git grep` over `--repo` shows that evidence.
 
 The scorer also counts the **moving parts** each hunk adds. A moving part is a dependency,
 an option, an abstraction, shared or persistent state, or an external call. A part on a
@@ -96,7 +101,7 @@ Noise is judged against the description. If the description states no goal, such
 fixes", write the goal first and measure again. Never widen a description to make a hunk
 pass. A second goal in the description is a second pull request.
 
-Apply `revert` and `hardcode` on the branch. A `split` hunk goes to
+Apply `revert`, `hardcode`, `inline` and `reuse` on the branch. A `split` hunk goes to
 step 3 with any verdict.
 
 ## 2. Name the concerns, then score again
@@ -197,9 +202,10 @@ flagged hunk and function is edited or deliberately kept. A kept hunk or functio
 reason you can name in a sentence.
 
 **Reviewing.** The split plan goes in the review body, with the `split` and `revert` hunks
-as `path:line`. A `hardcode` hunk is an inline comment with its edit. Each function
-finding is an inline comment with its edit, in the format the reviewing agent's file sets.
-The score is how you found it, not why it should change: the finding argues from the code.
+as `path:line`. A `hardcode`, `inline` or `reuse` hunk is an inline comment with its edit.
+Each function finding is an inline comment with its edit, in the format the reviewing
+agent's file sets. The score is how you found it, not why it should change: the finding
+argues from the code.
 
 ## Retire a signal
 
