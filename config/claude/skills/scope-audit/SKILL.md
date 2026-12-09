@@ -1,6 +1,6 @@
 ---
 name: scope-audit
-description: Score whether a change solves one problem, how much of it is signal, and how its functions are composed, with Jev, then plan the split or the restructure. Use before opening a pull request, and when reviewing one.
+description: Score whether a change solves one problem, how much of it is signal, and how its functions are composed, with Jev, then plan the split or the restructure and list the evidence a reviewer needs. Use before opening a pull request, and when reviewing one.
 ---
 
 # Scope audit
@@ -133,8 +133,8 @@ the author keeps working on top. Each layer carries:
 - a branch name, a conventional title and the one-sentence problem it solves,
 - its files and hunks, as `path:line` from the pieces,
 - what it needs from the layers below it,
-- how it is verified on its own: the test, benchmark or metric that shows it works before
-  the next layer exists.
+- how it is verified on its own: the evidence from step 5 that shows it works before the
+  next layer exists.
 
 Layers follow the `before` edges, the owner below its user. An `entangled` pair resolves by
 moving the shared items, usually a trait method or a type, into the lower layer. `wiring`
@@ -192,14 +192,46 @@ Show the change where it fits. A restructure of 15 lines or fewer inside one hun
 ```suggestion block. A larger one is a fenced sketch of the new types and signatures, with
 the names, at the function it replaces.
 
-## 5. Close
+## 5. Give the reviewer the evidence
+
+A reviewer must not have to run the change to believe it. The report ends with `Evidence
+the reviewer needs`: each kind of evidence the signal hunks owe, with the hunks that owe
+it. Produce each kind and attach it.
+
+| Kind | Owed when | What to attach |
+| --- | --- | --- |
+| `test` | A hunk changes what code does when it runs. | One test per behaviour, named. Its output when it fails on the base, and when it passes on the change. |
+| `benchmark` | A hunk changes speed, memory use or cost. | The benchmark and its command. The figures on the base and on the change, from the same machine. Memory use, if the change affects memory. |
+| `runtimeTrace` | A Rust hunk changes async behaviour. | A dial9 trace on the base and on the change, under the same load. The output of the `dial9-red-flags` scan for each. |
+| `fuzz` | A hunk parses or validates input from outside the process. | The fuzz target or property test. The run: its duration, its executions and each failure it found. |
+| `userStory` | The description states something a user or an operator can do or see. | The story, walked in the running system. Each step, and what happened. |
+| `screenshot` | A hunk changes a user interface. | The screen before and after, through the `image-upload` skill. |
+| `log` | A hunk changes how a system is built, deployed, configured or started. | The command and its output from a real run, cut to the lines that show the change. |
+
+- **Evidence is per layer.** Each layer of a stack carries the evidence for its own hunks,
+  measured against the layer below it. A small layer gets no exemption. If a layer cannot
+  be verified without the layer above it, the two are one layer.
+- **Evidence is to the point.** One test that pins the behaviour is evidence. A test that
+  restates the implementation is noise, and so is a full log.
+- **A harness is its own layer.** A benchmark, a fuzz target or a trace setup that the
+  repository does not have yet goes below the change it measures, as step 3 says. The base
+  figures then exist before the change does.
+- **State what you did not produce.** If you cannot produce a kind, write the kind and the
+  reason. Never leave it out, and never describe a run that did not happen.
+- **Disagree in a sentence.** The list comes from Jev's answers on each hunk. If a hunk
+  does not owe a kind, say why in the same place.
+
+The `pr-description` skill says where evidence goes. A measured result that is the point of
+the change goes in the body. All other evidence goes in the companion comment.
+
+## 6. Close
 
 **Authoring.** Build the stack from step 3 before opening any PR, one commit series per
 layer. Then apply the function edits in the layer that owns each function, run the
 repository's checks, and measure each layer again with `--base <the layer below>`. You are
 done when every layer has the verdict `one-problem` and the tier `focused`, and every
 flagged hunk and function is edited or deliberately kept. A kept hunk or function needs a
-reason you can name in a sentence.
+reason you can name in a sentence. Then give each layer its evidence from step 5.
 
 **Reviewing.** The split plan goes in the review body, with the `split` and `revert` hunks
 as `path:line`. A `hardcode`, `inline` or `reuse` hunk is an inline comment with its edit.

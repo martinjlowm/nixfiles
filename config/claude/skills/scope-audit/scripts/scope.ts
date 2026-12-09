@@ -764,3 +764,63 @@ export function itemEvidence(
   }
   return { name, uses, definedElsewhere };
 }
+
+export const EVIDENCE_TRIGGERS = ['behaviour', 'performance', 'outsideInput', 'userVisible', 'operational'] as const;
+export type EvidenceTrigger = (typeof EVIDENCE_TRIGGERS)[number];
+
+export const EVIDENCE_KINDS = ['test', 'benchmark', 'runtimeTrace', 'fuzz', 'userStory', 'screenshot', 'log'] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+export type EvidenceHunk = {
+  path: string;
+  line: number;
+  addedText: string;
+  triggers: Record<EvidenceTrigger, number>;
+};
+
+export type EvidenceOwed = { kind: EvidenceKind; sites: string[]; note?: string };
+
+// Code that the Tokio scheduler runs or that can hold a worker. A trace shows what a test cannot.
+const ASYNC_RUNTIME =
+  /\basync\s+(?:fn|move|\{)|\.await\b|\b(?:spawn|spawn_blocking|block_on|block_in_place)\s*\(|\bselect!|\b(?:Mutex|RwLock|Semaphore|Notify|JoinSet)\b/;
+// Languages whose changes a unit test can pin. A Nix, YAML or shell change shows its effect in a run instead.
+const TESTABLE_PATH = /\.(?:rs|[cm]?[jt]sx?|py|go)$/;
+const TEST_ADDED = /#\[(?:[\w:]+::)?(?:test|rstest)\b|^\s*(?:it|test|describe)(?:\.\w+)?\s*\(/m;
+
+/**
+ * The kinds of evidence a change owes its reviewer, each with the hunks that
+ * owe it. The caller passes only the hunks that stay in the change, so noise
+ * that leaves owes nothing here.
+ */
+export function evidenceOwed(
+  hunks: EvidenceHunk[],
+  describesUserStory: number | null,
+  probabilityMin = DEFAULT_THRESHOLDS.flag,
+): EvidenceOwed[] {
+  const site = (hunk: EvidenceHunk) => `${hunk.path}:${hunk.line}`;
+  const code = hunks.filter((hunk) => !isTestPath(hunk.path));
+  const flagged = (trigger: EvidenceTrigger) =>
+    code.filter((hunk) => hunk.triggers[trigger] >= probabilityMin).map(site);
+  const behaviour = code.filter((hunk) => hunk.triggers.behaviour >= probabilityMin);
+  const addsTest = hunks.some((hunk) => isTestPath(hunk.path) || TEST_ADDED.test(hunk.addedText));
+  const owed: EvidenceOwed[] = [
+    {
+      kind: 'test',
+      sites: behaviour.filter((hunk) => TESTABLE_PATH.test(hunk.path)).map(site),
+      ...(addsTest ? {} : { note: 'the change adds no test' }),
+    },
+    { kind: 'benchmark', sites: flagged('performance') },
+    {
+      kind: 'runtimeTrace',
+      sites: behaviour.filter((hunk) => hunk.path.endsWith('.rs') && ASYNC_RUNTIME.test(hunk.addedText)).map(site),
+    },
+    { kind: 'fuzz', sites: flagged('outsideInput') },
+    { kind: 'screenshot', sites: flagged('userVisible') },
+    { kind: 'log', sites: flagged('operational') },
+  ];
+  const result = owed.filter((entry) => entry.sites.length > 0);
+  if (behaviour.length > 0 && (describesUserStory ?? 0) >= probabilityMin) {
+    result.push({ kind: 'userStory', sites: [] });
+  }
+  return result;
+}
