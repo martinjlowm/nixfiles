@@ -610,3 +610,92 @@ export function addedExemptions(files: FileDiff[]): Exemption[] {
     ),
   );
 }
+
+/** The kinds of moving part a hunk can add. Each one is a thing a reviewer must hold in mind. */
+export const MOVING_PARTS = ['dependency', 'option', 'abstraction', 'state', 'externalCall'] as const;
+export type MovingPart = (typeof MOVING_PARTS)[number];
+
+export type HunkAction = 'keep' | 'split' | 'revert' | 'hardcode';
+
+const NOISE_ACTIONS: ReadonlySet<HunkAction | 'look'> = new Set(['split', 'revert']);
+
+export type HunkSignals = {
+  action: { choice: HunkAction; confidence: number };
+  parts: Record<MovingPart, number>;
+};
+
+export type SnrThresholds = {
+  partProbabilityMin: number;
+  /** Below this confidence the action is a reader's call and counts toward nothing. */
+  actionConfidenceMin: number;
+  signalShareFocusedMin: number;
+  signalShareNoisyBelow: number;
+  avoidablePartsMixedMin: number;
+  avoidablePartsNoisyMin: number;
+};
+
+export const DEFAULT_SNR_THRESHOLDS: SnrThresholds = {
+  partProbabilityMin: 0.7,
+  actionConfidenceMin: 0.6,
+  signalShareFocusedMin: 0.85,
+  signalShareNoisyBelow: 0.6,
+  avoidablePartsMixedMin: 2,
+  avoidablePartsNoisyMin: 3,
+};
+
+export type HunkFinding = { action: HunkAction | 'look'; parts: MovingPart[] };
+
+export function hunkFinding(signals: HunkSignals, thresholds: SnrThresholds = DEFAULT_SNR_THRESHOLDS): HunkFinding {
+  const parts = MOVING_PARTS.filter((part) => signals.parts[part] >= thresholds.partProbabilityMin);
+  if (signals.action.confidence < thresholds.actionConfidenceMin) {
+    return { action: 'look', parts };
+  }
+  return { action: signals.action.choice, parts };
+}
+
+export type SnrTier = 'focused' | 'mixed' | 'noisy';
+
+export type Snr = {
+  tier: SnrTier;
+  lines: number;
+  noiseLines: number;
+  signalShare: number;
+  partsFound: number;
+  partsAvoidable: number;
+};
+
+/**
+ * A part on a kept hunk is one the stated goal needs, so only the avoidable
+ * parts set the tier and a change that is large for a reason stays `focused`.
+ */
+export function snrOf(
+  hunks: { lines: number; finding: HunkFinding }[],
+  thresholds: SnrThresholds = DEFAULT_SNR_THRESHOLDS,
+): Snr {
+  let lines = 0;
+  let noiseLines = 0;
+  let partsFound = 0;
+  let partsAvoidable = 0;
+  for (const { lines: hunkLines, finding } of hunks) {
+    lines += hunkLines;
+    partsFound += finding.parts.length;
+    if (finding.action === 'keep' || finding.action === 'look') {
+      continue;
+    }
+    if (NOISE_ACTIONS.has(finding.action)) {
+      noiseLines += hunkLines;
+      partsAvoidable += finding.parts.length;
+    } else {
+      // `hardcode` names a part to remove, flagged by a part question or not.
+      partsAvoidable += Math.max(1, finding.parts.length);
+    }
+  }
+  const signalShare = lines === 0 ? 1 : (lines - noiseLines) / lines;
+  let tier: SnrTier = 'focused';
+  if (partsAvoidable >= thresholds.avoidablePartsNoisyMin || signalShare < thresholds.signalShareNoisyBelow) {
+    tier = 'noisy';
+  } else if (partsAvoidable >= thresholds.avoidablePartsMixedMin || signalShare < thresholds.signalShareFocusedMin) {
+    tier = 'mixed';
+  }
+  return { tier, lines, noiseLines, signalShare, partsFound, partsAvoidable };
+}

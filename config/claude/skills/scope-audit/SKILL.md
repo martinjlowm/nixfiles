@@ -1,6 +1,6 @@
 ---
 name: scope-audit
-description: Score whether a change solves one problem and how its functions are composed, with Jev, then plan the split or the restructure. Use before opening a pull request, and when reviewing one.
+description: Score whether a change solves one problem, how much of it is signal, and how its functions are composed, with Jev, then plan the split or the restructure. Use before opening a pull request, and when reviewing one.
 ---
 
 # Scope audit
@@ -8,8 +8,10 @@ description: Score whether a change solves one problem and how its functions are
 A change earns review when it solves **one problem**. Code earns trust when its
 **evidence** lives in names, types and seams rather than in prose. The opposite is a pull
 request a reviewer cannot accept in part, and functions whose rules only a comment or the
-caller's memory keeps. This skill measures a diff for both. It turns each verdict into a
-concrete edit: a split plan with an order, or a restructure small enough to suggest inline.
+caller's memory keeps. This skill measures a diff for both. It also measures the **signal**:
+the share of the change that the stated goal needs. It turns each verdict into a concrete
+edit: a split plan with an order, a hunk to move or drop, or a restructure small enough to
+suggest inline.
 
 Jev scores; you decide. Every signal is evidence about one change or one function, and the
 diff settles the question.
@@ -64,6 +66,39 @@ a verdict:
 | `propose-concerns` | Large enough that only the files can tell. Do step 2. |
 | `split` | Two or more concerns each carry a substantial share. Do step 3. |
 
+### Signal and noise
+
+With `--body`, the scorer judges every hand-written hunk against the goal the description
+states. A hunk the goal needs is signal, and its action is `keep`. Every other hunk gets
+one of these actions:
+
+| Action | Means | The edit |
+| --- | --- | --- |
+| `split` | A useful change that serves another goal. | Move it to its own pull request, as step 3 says. |
+| `revert` | Churn that changes no behaviour. | Drop it from the branch. |
+| `hardcode` | An option that nothing sets to a second value. | Replace it with a constant. |
+
+The scorer also counts the **moving parts** each hunk adds. A moving part is a dependency,
+an option, an abstraction, shared or persistent state, or an external call. A part on a
+kept hunk is one the goal needs. A part on any other hunk is avoidable. The `Signal` line
+gives the tier:
+
+| Tier | Means |
+| --- | --- |
+| `focused` | At least 85% of the lines are signal, and at most one part is avoidable. |
+| `mixed` | 60% to 85% of the lines are signal, or two parts are avoidable. |
+| `noisy` | Less than 60% of the lines are signal, or three or more parts are avoidable. |
+
+`Worth a look` lists each hunk whose action has a confidence below 0.6. Read the hunk and
+decide. It counts toward no tier.
+
+Noise is judged against the description. If the description states no goal, such as "misc
+fixes", write the goal first and measure again. Never widen a description to make a hunk
+pass. A second goal in the description is a second pull request.
+
+Apply `revert` and `hardcode` on the branch. A `split` hunk goes to
+step 3 with any verdict.
+
 ## 2. Name the concerns, then score again
 
 Write 2 to 5 concerns to a JSON file, `[{"id": "<slug>", "statement": "<one sentence>"}]`,
@@ -101,6 +136,13 @@ moving the shared items, usually a trait method or a type, into the lower layer.
 travels with the layer that needs it. `unrelated` lines become their own layer or leave the
 branch. A concern with no edge to the others is no layer at all. It becomes its own pull
 request off the trunk, so it never waits on the stack.
+
+### Noise leaves the change
+
+A `split` hunk from step 1 never travels with the signal. Group the `split` hunks by the
+goal each group serves. A group the signal does not use becomes its own pull request off the
+trunk. A group the signal uses becomes a layer below it. Write a description for each group
+and measure the group again. A change set aside is held to every rule in this skill.
 
 A measurement or test harness that proves a later fix sits **below** it, so the fix is
 judged against a baseline. A configuration knob sits **in** the layer whose behaviour it
@@ -149,13 +191,15 @@ the names, at the function it replaces.
 
 **Authoring.** Build the stack from step 3 before opening any PR, one commit series per
 layer. Then apply the function edits in the layer that owns each function, run the
-repository's checks, and measure again. You are done when the verdict is `one-problem` and
-every flagged function is edited or deliberately kept. A kept function needs a reason you
-can name in a sentence.
+repository's checks, and measure each layer again with `--base <the layer below>`. You are
+done when every layer has the verdict `one-problem` and the tier `focused`, and every
+flagged hunk and function is edited or deliberately kept. A kept hunk or function needs a
+reason you can name in a sentence.
 
-**Reviewing.** The split plan goes in the review body. Each function finding is an inline
-comment with its edit, in the format the reviewing agent's file sets. The score is how you
-found it, not why it should change: the finding argues from the code.
+**Reviewing.** The split plan goes in the review body, with the `split` and `revert` hunks
+as `path:line`. A `hardcode` hunk is an inline comment with its edit. Each function
+finding is an inline comment with its edit, in the format the reviewing agent's file sets.
+The score is how you found it, not why it should change: the finding argues from the code.
 
 ## Retire a signal
 
@@ -175,8 +219,9 @@ holds, and delete its question, its action and its text here.
 
 ## Calibration
 
-`scripts/labelled.json` holds labelled PR descriptions and functions from FactbirdHQ/nest
-and the author's own PRs. After changing a question or a threshold, run from
+`scripts/labelled.json` holds labelled PR descriptions, hunks and functions from
+FactbirdHQ/nest and the author's own PRs. The tier thresholds are `DEFAULT_SNR_THRESHOLDS`
+in `scripts/scope.ts`. After changing a question or a threshold, run from
 `config/claude/skills/scope-audit` in nixfiles
 
 ```
