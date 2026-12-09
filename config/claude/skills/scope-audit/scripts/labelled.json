@@ -230,5 +230,61 @@
     "path": "src/poll.rs",
     "code": "async fn poll_once(client: &Client, state: &mut PollState) -> Result<()> {\n    let waited = Instant::now().duration_since(state.last_poll);\n    if waited < Duration::from_millis(std::env::var(\"POLL_MIN_MS\")?.parse()?) {\n        return Ok(());\n    }\n    let batch = client.receive().await?;\n    if batch.len() > 10 && state.failures > 2 {\n        client.backoff(state.failures).await?;\n    } else if batch.is_empty() {\n        state.failures += 1;\n    } else {\n        state.failures = 0;\n        client.delete(&batch).await?;\n    }\n    state.last_poll = Instant::now();\n    Ok(())\n}",
     "expect": ["lift"]
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: the fix the description states",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/auth/session.ts",
+    "diff": " export async function token(session: Session): Promise<string> {\n-  if (session.expiresAt <= Date.now()) {\n+  if (session.expiresAt - Date.now() < REFRESH_MARGIN_MS) {\n     await refresh(session);\n   }",
+    "expect": "keep"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: the test of the stated fix",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/auth/session.test.ts",
+    "diff": "+it('refreshes a token with 30 seconds left', async () => {\n+  const session = sessionExpiringIn(30_000);\n+  await token(session);\n+  expect(session.refreshed).toBe(true);\n+});",
+    "expect": "keep"
+  },
+  {
+    "kind": "hunk",
+    "name": "nixfiles#188: scorer question added for the stated signal",
+    "description": "feat(claude): score logic that should be lifted out of I/O\n\nThe scope audit flags a function that reads the process environment inside its own logic, and a function that decides and performs in one body. Each gets the `lift` action.",
+    "path": "config/claude/skills/scope-audit/scripts/scope.ts",
+    "diff": "   weigh('duplicate', signals.duplicate, 'merge-duplicate', false);\n+  weigh('ambientInput', signals.ambientInput, 'lift', false);\n+  weigh('decisionTangledWithEffect', signals.decisionTangledWithEffect, 'lift', false);\n   if (actions.size === 0) {",
+    "expect": "keep"
+  },
+  {
+    "kind": "hunk",
+    "name": "nixfiles#184 under the description of #188: a second feature",
+    "description": "feat(claude): score logic that should be lifted out of I/O\n\nThe scope audit flags a function that reads the process environment inside its own logic, and a function that decides and performs in one body. Each gets the `lift` action.",
+    "path": "modules/home/aws-sso.nix",
+    "diff": "+  # An IAM role outside Identity Center reaches aws-sso only as a chain: Via\n+  # names the role aws-sso assumes first.\n+  roleChainEntries = chains:\n+    lib.optionalString (chains != []) (\n+      \"        Accounts:\\n\"\n+      + lib.concatMapStrings (c:\n+        \"            \\\"${c.accountId}\\\":\\n\"\n+        + \"                Roles:\\n\"\n+        + \"                    ${c.role}:\\n\"\n+        + \"                        Via: ${c.via}\\n\")\n+      chains\n+    );\n+\n   ssoEntry = i:\n-    + \"        AuthUrlAction: open\\n\";\n+    + \"        AuthUrlAction: open\\n\"\n+    + roleChainEntries i.roleChains;",
+    "expect": "split"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: an unrelated bug fix in the same file",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/auth/session.ts",
+    "diff": " export function displayName(user: User): string {\n-  return user.firstName + user.lastName;\n+  return [user.firstName, user.lastName].filter(Boolean).join(' ');\n }",
+    "expect": "split"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: import reorder and whitespace",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/api/client.ts",
+    "diff": "-import { z } from 'zod';\n import { fetchJson } from './fetch';\n+import { z } from 'zod';\n \n-export function client( base: string ) {\n+export function client(base: string) {\n   return { get: (path: string) => fetchJson(base + path) };",
+    "expect": "revert"
+  },
+  {
+    "kind": "hunk",
+    "name": "synthetic: a refresh margin made configurable with no second value",
+    "description": "fix(auth): refresh the session token 60s before expiry\n\nA request sent in the last second of a token's life reached the API with an expired token and failed with 401. Refresh the token when it has less than 60 seconds left.",
+    "path": "src/auth/config.ts",
+    "diff": " export type AuthConfig = {\n   issuer: string;\n+  /** Milliseconds before expiry at which the token is refreshed. */\n+  refreshMarginMs?: number;\n };\n+\n+export const refreshMarginMs = (config: AuthConfig) => config.refreshMarginMs ?? 60_000;",
+    "expect": "hardcode"
   }
 ]

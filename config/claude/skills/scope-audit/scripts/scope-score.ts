@@ -13,21 +13,28 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import {
+  addedExemptions,
   type ConcernOrder,
   concernOrder,
   DEFAULT_THRESHOLDS,
   type FileDiff,
   type FunctionUnit,
   functionsTouched,
+  type HunkAction,
+  type HunkFinding,
+  type HunkSignals,
+  hunkFinding,
   isGenerated,
+  MOVING_PARTS,
+  type MovingPart,
   mechanicalLines,
   parseDiff,
   type ScopeVerdict,
   scopeVerdict,
+  snrOf,
   type UnitAction,
   type UnitSignals,
   unitVerdict,
-  addedExemptions,
 } from './scope.ts';
 
 const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
@@ -39,6 +46,61 @@ const UNITS_MAX = 60;
 const NEIGHBOURS_MAX = 8;
 // A file this large is assigned hunk by hunk, so two concerns sharing it come apart.
 const HUNK_PIECES_LINES_MIN = 120;
+
+// The largest hunks are judged first, and the report says how many were left out.
+const HUNKS_MAX = 150;
+const DESCRIPTION_CHARS_MAX = 4000;
+
+const PART_QUESTIONS: Record<MovingPart, { type: 'noul'; instructions: string }> = {
+  dependency: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add a third-party dependency: a package, crate, flake input or external tool that the repository did not use before?',
+  },
+  option: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add a configuration option, feature flag, environment variable or parameter that selects between behaviours?',
+  },
+  abstraction: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add a new abstraction or layer that other code must go through: a trait, interface, base class, wrapper type or generic helper?',
+  },
+  state: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add new persistent or shared state: a table, column, stored file, cache, queue, global, or a field that several components read and write?',
+  },
+  externalCall: {
+    type: 'noul',
+    instructions:
+      'Does `diff` add a new service, a new deployed resource, or a call to a system outside the process, such as a network request, a cloud API call or a subprocess?',
+  },
+};
+
+const PART_LABELS: Record<MovingPart, string> = {
+  dependency: 'new dependency',
+  option: 'new option',
+  abstraction: 'new abstraction',
+  state: 'new state',
+  externalCall: 'new external call',
+};
+
+const ACTION_CRITERIA: Record<'keep' | 'split' | 'revert' | 'hardcode', string> = {
+  keep: 'The goal that `description` states needs this change: the fix or feature itself, a test or fixture that checks it, documentation of it, or wiring it cannot work without.',
+  split:
+    'A useful change that serves a different goal than `description` states: an unrelated fix, a refactor, a rename, a dependency bump or a second feature.',
+  revert:
+    'Churn that changes no behaviour and that `description` does not ask for: formatting, whitespace, reordering, a reworded comment or a leftover debug line.',
+  hardcode:
+    'Serves the stated goal, and adds an option, flag or parameter that nothing in `diff` sets to a second value, so a constant would do.',
+};
+type HunkState = {
+  description: string;
+  file: string;
+  diff: string;
+};
 
 const DESCRIPTION_QUESTIONS = {
   multipleProblems: {
@@ -135,6 +197,23 @@ async function askJev(state: unknown, questions: Record<string, unknown>): Promi
 const noulOf = (answers: Record<string, Answer>, name: string) =>
   (answers[name] as { noul: number } | undefined)?.noul ?? null;
 
+async function askHunk(state: HunkState): Promise<HunkSignals> {
+  const answers = await askJev(state, {
+    ...PART_QUESTIONS,
+    action: {
+      type: 'choice',
+      instructions:
+        'What should become of the change to `file`, shown in `diff`, in a pull request whose only goal is the one `description` states? Judge the change against that goal alone. A change that is good on its own, and that the goal does not need, does not belong.',
+      criteria: ACTION_CRITERIA,
+    },
+  });
+  const action = answers.action as { choice: HunkAction; confidence: number };
+  return {
+    action: { choice: action.choice, confidence: action.confidence },
+    parts: Object.fromEntries(MOVING_PARTS.map((part) => [part, noulOf(answers, part)!])) as Record<MovingPart, number>,
+  };
+}
+
 async function mapLimited<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
@@ -193,22 +272,58 @@ type Piece = {
   concern?: { choice: string; confidence: number };
 };
 
+const addedTextOf = (hunks: FileDiff['hunks']) =>
+  hunks.flatMap((hunk) => hunk.lines.filter((line) => line.kind === '+').map((line) => line.text)).join('\n');
+
+function hunkPiece(path: string, hunk: FileDiff['hunks'][number]): Piece {
+  const text = hunk.lines.map((line) => `${line.kind}${line.text}`).join('\n');
+  return {
+    path,
+    line: hunk.lines.find((line) => line.newLine !== undefined)?.newLine ?? 1,
+    lines: hunk.lines.filter((line) => line.kind !== ' ').length,
+    diff: text.length > FILE_DIFF_CHARS_MAX ? `${text.slice(0, FILE_DIFF_CHARS_MAX)}\n[truncated]` : text,
+    addedText: addedTextOf([hunk]),
+  };
+}
+
 function piecesOf(file: FileDiff, handLines: number): Piece[] {
-  const addedText = (hunks: FileDiff['hunks']) =>
-    hunks.flatMap((hunk) => hunk.lines.filter((line) => line.kind === '+').map((line) => line.text)).join('\n');
   if (handLines < HUNK_PIECES_LINES_MIN || file.hunks.length < 2) {
-    return [{ path: file.path, line: 1, lines: handLines, diff: fileDiffText(file), addedText: addedText(file.hunks) }];
+    return [
+      { path: file.path, line: 1, lines: handLines, diff: fileDiffText(file), addedText: addedTextOf(file.hunks) },
+    ];
   }
-  return file.hunks.map((hunk) => {
-    const text = hunk.lines.map((line) => `${line.kind}${line.text}`).join('\n');
+  return file.hunks.map((hunk) => hunkPiece(file.path, hunk));
+}
+
+type ScoredHunk = {
+  path: string;
+  line: number;
+  lines: number;
+  signals: HunkSignals;
+  finding: HunkFinding;
+};
+
+async function scoreHunks(files: FileDiff[], description: string) {
+  const hunks = files
+    .flatMap((file) => file.hunks.map((hunk) => hunkPiece(file.path, hunk)))
+    .filter((piece) => piece.lines > 0)
+    .sort((a, b) => b.lines - a.lines);
+  const judged = hunks.slice(0, HUNKS_MAX);
+  const scored = await mapLimited(judged, CONCURRENCY, async (piece): Promise<ScoredHunk> => {
+    const signals = await askHunk({
+      description: description.slice(0, DESCRIPTION_CHARS_MAX),
+      file: piece.path,
+      diff: piece.diff,
+    });
     return {
-      path: file.path,
-      line: hunk.lines.find((line) => line.newLine !== undefined)?.newLine ?? 1,
-      lines: hunk.lines.filter((line) => line.kind !== ' ').length,
-      diff: text.length > FILE_DIFF_CHARS_MAX ? `${text.slice(0, FILE_DIFF_CHARS_MAX)}\n[truncated]` : text,
-      addedText: addedText([hunk]),
+      path: piece.path,
+      line: piece.line,
+      lines: piece.lines,
+      signals,
+      finding: hunkFinding(signals),
     };
   });
+  return { ...snrOf(scored), hunks: scored, hunksNotJudged: hunks.length - judged.length };
 }
 
 async function scoreUnits(units: FunctionUnit[]) {
@@ -309,6 +424,14 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
     order = concernOrder(addedTextByConcern);
   }
 
+  const handWrittenPaths = new Set(fileScopes.filter((scope) => scope.handLines > 0).map((scope) => scope.path));
+  const snr = body?.trim()
+    ? await scoreHunks(
+        files.filter((file) => handWrittenPaths.has(file.path)),
+        body,
+      )
+    : null;
+
   const units: FunctionUnit[] = [];
   for (const file of files) {
     const source = sources.get(file.path);
@@ -346,7 +469,48 @@ async function audit(repo: string, diff: string, body: string | undefined, conce
     pieces: pieces.map(({ diff: _diff, addedText: _added, ...piece }) => piece),
     functions: scoredUnits,
     exemptions: addedExemptions(files),
+    snr,
   };
+}
+
+const hunkNeedsDecision = (hunk: ScoredHunk) => hunk.finding.action !== 'keep' && hunk.finding.action !== 'look';
+
+function renderSnr(snr: NonNullable<Awaited<ReturnType<typeof audit>>['snr']>): string[] {
+  const out = [
+    `Signal: ${snr.tier}. ${snr.lines - snr.noiseLines} of ${snr.lines} lines in ${snr.hunks.length} hunks serve the description (${snr.signalShare.toFixed(2)}). ${snr.partsFound} moving parts, ${snr.partsAvoidable} avoidable.`,
+  ];
+  if (snr.hunksNotJudged > 0) {
+    out.push(`  ${snr.hunksNotJudged} smaller hunks were not judged.`);
+  }
+  const where = (hunk: ScoredHunk) => {
+    const parts = hunk.finding.parts.map((part) => PART_LABELS[part]).join(', ');
+    return `    ${hunk.path}:${hunk.line} ${hunk.lines} lines${parts ? `, ${parts}` : ''}`;
+  };
+  const confidence = (hunk: ScoredHunk) => `(conf ${hunk.signals.action.confidence.toFixed(2)})`;
+  const group = (title: string, hunks: ScoredHunk[], line: (hunk: ScoredHunk) => string) => {
+    if (hunks.length > 0) {
+      out.push(`  ${title}:`, ...hunks.map(line));
+    }
+  };
+  const withAction = (action: HunkFinding['action']) => snr.hunks.filter((hunk) => hunk.finding.action === action);
+  group('Move to its own pull request', withAction('split'), (hunk) => `${where(hunk)} ${confidence(hunk)}`);
+  group('Drop from this change', withAction('revert'), (hunk) => `${where(hunk)} ${confidence(hunk)}`);
+  group(
+    'Simplify',
+    withAction('hardcode'),
+    (hunk) => `${where(hunk)}: use a constant in place of the option ${confidence(hunk)}`,
+  );
+  group(
+    'Moving parts the goal needs',
+    withAction('keep').filter((hunk) => hunk.finding.parts.length > 0),
+    where,
+  );
+  group(
+    'Worth a look',
+    withAction('look'),
+    (hunk) => `${where(hunk)} (${hunk.signals.action.choice} ${hunk.signals.action.confidence.toFixed(2)})`,
+  );
+  return out;
 }
 
 // Exit status of `--check` when the report holds a finding the agent must
@@ -364,6 +528,7 @@ function renderText(report: Awaited<ReturnType<typeof audit>>): string {
     `${summary.files} files, ${summary.changedLines} changed lines: ${summary.generatedLines} generated, ${summary.mechanicalLines} mechanical, ${summary.handLines} hand-written.`,
     `Description: multiple problems ${fmt(summary.multipleProblems)}.`,
     `Verdict: ${summary.verdict}${summary.reasons.length ? ` (${summary.reasons.join('; ')})` : ''}`,
+    ...(report.snr ? renderSnr(report.snr) : ['Signal: not scored, because no description states the goal.']),
   ];
   if (report.concerns) {
     out.push('', 'Hand-written lines per concern:');
@@ -405,6 +570,14 @@ function renderText(report: Awaited<ReturnType<typeof audit>>): string {
 
 type LabelledCase =
   | { kind: 'description'; name: string; description: string; expect: 'one-problem' | 'split' }
+  | {
+      kind: 'hunk';
+      name: string;
+      description: string;
+      path: string;
+      diff: string;
+      expect: HunkAction;
+    }
   | { kind: 'function'; name: string; path: string; code: string; others?: string[]; expect: UnitAction[] };
 
 async function calibrate(file: string): Promise<string> {
@@ -417,6 +590,18 @@ async function calibrate(file: string): Promise<string> {
       return {
         agrees: got === labelled.expect,
         line: `${labelled.name}: expect ${labelled.expect} got ${got}\n     multiple ${multiple.toFixed(2)}`,
+      };
+    }
+    if (labelled.kind === 'hunk') {
+      const signals = await askHunk({
+        description: labelled.description,
+        file: labelled.path,
+        diff: labelled.diff,
+      });
+      const { action, parts } = hunkFinding(signals);
+      return {
+        agrees: action === labelled.expect,
+        line: `${labelled.name}: expect ${labelled.expect} got ${action}\n     ${signals.action.choice} ${signals.action.confidence.toFixed(2)} | parts [${parts}]`,
       };
     }
     const [unit] = functionsTouched(
@@ -480,7 +665,13 @@ if (values.calibrate) {
     values.concerns ? (JSON.parse(readFileSync(values.concerns, 'utf8')) as Concern[]) : undefined,
   );
   process.stdout.write(`${values.text ? renderText(report) : JSON.stringify(report, null, 2)}\n`);
-  if (values.check && (report.summary.verdict !== 'one-problem' || report.functions.some(needsDecision) || report.exemptions.length > 0)) {
+  if (
+    values.check &&
+    (report.summary.verdict !== 'one-problem' ||
+      report.functions.some(needsDecision) ||
+      report.exemptions.length > 0 ||
+      (report.snr?.hunks.some(hunkNeedsDecision) ?? false))
+  ) {
     process.exitCode = EXIT_NEEDS_DECISION;
   }
 }

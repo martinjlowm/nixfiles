@@ -5,10 +5,14 @@ import {
   addedExemptions,
   concernOrder,
   functionsTouched,
+  type HunkFinding,
+  hunkFinding,
   isGenerated,
+  type MovingPart,
   mechanicalLines,
   parseDiff,
   scopeVerdict,
+  snrOf,
   unitVerdict,
 } from './scope.ts';
 
@@ -300,5 +304,59 @@ describe('addedExemptions', () => {
       found.map((exemption) => exemption.line),
       [11, 13],
     );
+  });
+});
+
+describe('hunkFinding', () => {
+  const noParts = { dependency: 0.1, option: 0.1, abstraction: 0.1, state: 0.1, externalCall: 0.1 };
+
+  it('lists the moving parts at or above the threshold', () => {
+    const finding = hunkFinding({
+      action: { choice: 'keep', confidence: 0.9 },
+      parts: { ...noParts, state: 0.8, externalCall: 0.7 },
+    });
+    assert.deepEqual(finding, { action: 'keep', parts: ['state', 'externalCall'] });
+  });
+
+  it('leaves a low-confidence action to the reader', () => {
+    assert.equal(hunkFinding({ action: { choice: 'split', confidence: 0.45 }, parts: noParts }).action, 'look');
+  });
+});
+
+describe('snrOf', () => {
+  const hunk = (lines: number, action: HunkFinding['action'], parts: MovingPart[] = []) => ({
+    lines,
+    finding: { action, parts },
+  });
+
+  it('keeps a large change focused when the goal needs every moving part', () => {
+    const snr = snrOf([hunk(400, 'keep', ['state', 'externalCall', 'dependency']), hunk(200, 'keep', ['option'])]);
+    assert.equal(snr.tier, 'focused');
+    assert.equal(snr.partsFound, 4);
+    assert.equal(snr.partsAvoidable, 0);
+  });
+
+  it('counts split and reverted lines as noise', () => {
+    const snr = snrOf([hunk(70, 'keep'), hunk(20, 'split'), hunk(10, 'revert')]);
+    assert.equal(snr.noiseLines, 30);
+    assert.equal(snr.signalShare, 0.7);
+    assert.equal(snr.tier, 'mixed');
+    assert.equal(snrOf([hunk(50, 'keep'), hunk(50, 'split')]).tier, 'noisy');
+  });
+
+  it('counts a simplify action as one avoidable part even when no part question flagged it', () => {
+    const snr = snrOf([hunk(100, 'keep'), hunk(10, 'hardcode'), hunk(10, 'hardcode', ['option'])]);
+    assert.equal(snr.partsAvoidable, 2);
+    assert.equal(snr.tier, 'mixed');
+    assert.equal(
+      snrOf([hunk(100, 'keep'), hunk(5, 'hardcode'), hunk(5, 'hardcode'), hunk(5, 'hardcode')]).tier,
+      'noisy',
+    );
+  });
+
+  it('counts an undecided hunk toward neither noise nor avoidable parts', () => {
+    const snr = snrOf([hunk(10, 'keep'), hunk(90, 'look', ['state', 'option', 'abstraction'])]);
+    assert.equal(snr.tier, 'focused');
+    assert.equal(snr.noiseLines, 0);
   });
 });
