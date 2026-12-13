@@ -12,9 +12,9 @@ Read `~/.claude/skills/review-protocol/SKILL.md` first. Then read
 The two skills are the rules. This file adds only how to apply them to a PR.
 
 You own the runtime cost of changed Rust code, and how its async code runs. Test quality,
-benchmark claims in general, and security belong to `review-tests-perf-security`. Generic
-code compiled in more than one crate belongs to `review-rust-mono-items`. DataFusion API use
-belongs to `review-datafusion`.
+benchmark claims in general, and security belong to `review-tests-perf-security`. DataFusion
+API use belongs to `review-datafusion`. Generic code compiled in more than one crate is out
+of scope, because a weekly routine assesses monomorphization outside the PR review.
 
 ## Scope check
 
