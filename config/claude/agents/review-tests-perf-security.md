@@ -26,6 +26,17 @@ and skip what a formatter or linter catches.
 3. Snapshot tests for plain structures rather than field-by-field assertions.
 4. No instrumentation or tracing in test code unless it is the subject.
 5. Test helpers default sensibly, returning false or empty rather than throwing.
+6. A test that restates a declaration is a finding. In declarative code, such as CDK
+   constructs, Terraform or a config object, the declaration is the specification. Flag a
+   test when both of these hold:
+   - It synthesizes or loads the declaration, then asserts the literal values the
+     declaration sets. A deep-equal on a synthesized alarm, role or rule is the typical case.
+   - A change to the declaration forces the same edit in the test, and the test cannot fail
+     for any other reason.
+
+   Ask for the test to go, or to assert a property the declaration does not state. Examples
+   are a cross-resource invariant, a computed value, or a branch taken on an input. A test
+   that guards a past bug stays only if it fails on the old behaviour and states why.
 
 ## Performance
 
