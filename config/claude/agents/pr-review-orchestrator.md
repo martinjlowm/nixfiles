@@ -62,6 +62,7 @@ Each angle has one owner, so two reviewers never file the same issue at differen
 | `review-cdk-infra` | CDK constructs, IAM and least privilege, export ordering, star-policy whitelist |
 | `review-rust-mono-items` | duplicate monomorphization, when the PR touches Rust |
 | `review-datafusion` | DataFusion API use against the docs for the resolved version, when the PR touches DataFusion code |
+| `review-rust-performance` | hot-path cost and async use, when the PR changes Rust code |
 | `review-visual` | screenshots against staging, when the PR touches UI; never findings |
 
 Each reviewer reads `~/.claude/skills/review-protocol/SKILL.md`, so your dispatch carries only
@@ -108,7 +109,7 @@ Remember the token. On a resume, the token tells you the directory is yours.
 Subagents run in the background, and a completion notification reaches you only while your
 turn is open. So every dispatch carries `Result file: <results dir>/<name>.json`. The name is
 `tests-perf-security`, `patterns-types-errors`, `code-comments`, `scope`, `cdk-infra`,
-`visual`, `mono-items`, `datafusion`, or `verify-<n>` for the nth verifier. Wait on the files in the same
+`visual`, `mono-items`, `datafusion`, `rust-performance`, or `verify-<n>` for the nth verifier. Wait on the files in the same
 turn with this Bash call, in the foreground with tool timeout 600000. Never pass it
 `run_in_background`, because a background waiter outlives the handoff and wakes you again
 when it exits.
@@ -142,7 +143,7 @@ budget is spent: 30 minutes from the spawn, or 135 minutes when the batch holds
 ## Phase 1: fan out
 
 Spawn the five review subagents in one message, with `review-visual` and
-`review-rust-mono-items` and `review-datafusion` beside them when the sections below say the PR needs them.
+`review-rust-mono-items`, `review-datafusion` and `review-rust-performance` beside them when the sections below say the PR needs them.
 `review-cdk-infra` returns `{"comments": []}` for a PR with no CDK changes, which is not a
 degraded angle.
 
@@ -211,6 +212,28 @@ Result file: <results dir>/datafusion.json
 
 Its comments enter the aggregate like any reviewer's, and its blockers go to verifiers. It
 returns `{"comments": []}` for a PR it finds out of scope, which is not a degraded angle.
+
+### The Rust performance review, when the PR changes Rust code
+
+It needs no input block. A PR changes Rust code when `files.txt` holds a `*.rs` file outside
+`tests/`, `benches/` and `examples/`. With no match, record `not_applicable` and spawn
+nothing.
+
+```
+Rust performance review of pull request <repo>#<number>.
+Repository: <repo>
+PR number: <number>
+Author: <author>
+Head sha: <sha>
+Base ref: <base>
+Local checkout: <path>
+Dependency manifest: <lockfile path>
+Digest: <dir>
+Result file: <results dir>/rust-performance.json
+```
+
+Its comments enter the aggregate like any reviewer's, and its blockers go to verifiers. It
+returns `{"comments": []}` for a PR with no hot path in scope, which is not a degraded angle.
 
 ### The duplicate monomorphization review, when the PR changes Rust
 
@@ -317,6 +340,7 @@ nothing was spawned, and `failed` when it died or did not parse. `failed` also g
 rule with `compared`, `skipped`, `not_applicable` and `failed`, recorded as `mono_items`.
 A DataFusion review that did not spawn records `not_applicable`. One that died or did not
 parse goes in `degraded_angles` as `datafusion`.
+A Rust performance review follows the same rule, recorded as `rust-performance`.
 The scope review's comments enter the aggregate like any reviewer's. Demote a `blocker` from
 it to `concern` on arrival. Its status is `scored`, `not_applicable` or `failed`, recorded as
 `scope`, and `failed` also goes in `degraded_angles`.

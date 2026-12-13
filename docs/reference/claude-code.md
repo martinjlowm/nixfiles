@@ -47,6 +47,7 @@ Every file in `config/claude/agents/` is a subagent with YAML frontmatter.
 | `review-patterns-types-errors` | Reviews patterns, types, error handling and naming |
 | `review-perf-claim-verifier` | Verifies one review claim that rests on a measurement |
 | `review-rust-mono-items` | Compares monomorphization output between a Rust PR and its base |
+| `review-rust-performance` | Reviews hot-path cost and async use in the Rust code a PR changes |
 | `review-tests-perf-security` | Reviews conventions, coupling, tests, performance and security |
 | `review-visual` | Runs `visual-comparison` for a PR that changes UI |
 
@@ -71,8 +72,8 @@ variable.
 ## Skills
 
 `agent-browser`, `ffmpeg`, `frontend-design`, `gh-axi`, `image-upload`, `pr-comments`,
-`pr-description`, `pr-review`, `prd`, `resolve`, `review-protocol`, `unslop`,
-`visual-comparison`, `zendesk-ticket`.
+`pr-description`, `pr-review`, `prd`, `resolve`, `review-protocol`, `rust-performance`,
+`tokio-async`, `unslop`, `visual-comparison`, `zendesk-ticket`.
 
 `pr-review` sets `disable-model-invocation`, so only the user can invoke it, as
 `/pr-review [<number> | <url>] [mono]`. It checks out the PR head in a worktree under

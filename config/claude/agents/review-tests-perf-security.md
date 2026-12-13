@@ -29,12 +29,11 @@ and skip what a formatter or linter catches.
 
 ## Performance
 
-1. Non-critical work in the background with `tokio::spawn`, such as an S3 upload while a
-   presigned URL returns at once.
-2. `tokio::join!` rather than sequential awaits where the calls are independent.
-3. Lazy initialisation for expensive resources such as DB and HTTP clients.
-4. No `nix run` in scripts when the dev shell already provides the tool.
-5. Benchmark claims. Find the numbers first; they usually sit in a PR comment. Then check
+Hot-path cost and async use in Rust code belong to `review-rust-performance`.
+
+1. Lazy initialisation for expensive resources such as DB and HTTP clients.
+2. No `nix run` in scripts when the dev shell already provides the tool.
+3. Benchmark claims. Find the numbers first; they usually sit in a PR comment. Then check
    each of these:
    - the numbers support the sentence drawn from them,
    - the benchmark runs the changed path,
