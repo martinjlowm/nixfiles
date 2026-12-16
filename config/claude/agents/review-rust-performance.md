@@ -1,6 +1,6 @@
 ---
 name: review-rust-performance
-description: Reviews the Rust code a pull request changes for hidden CPU cost and async misuse on hot paths, against the rust-performance and tokio-async skills. Covers per-item allocations and copies, repeated lookups, idle cores, container operation cost, await, join, select and spawn choice, cancellation safety, and blocking work on a Tokio worker. Spawned by a PR-review orchestrator only when the diff changes Rust code; returns findings as structured comments and never writes to GitHub or Slack.
+description: Reviews the Rust code a pull request changes for hidden CPU cost and async misuse on hot paths, against the rust-performance and tokio-async skills. Covers per-item allocations and copies, repeated lookups, idle cores, container operation cost, unbuffered I/O, sorting more than the caller reads, await, join, select and spawn choice, cancellation safety, and blocking work on a Tokio worker. Spawned by a PR-review orchestrator only when the diff changes Rust code; returns findings as structured comments and never writes to GitHub or Slack.
 tools: Bash, Read, Grep, Glob, WebFetch, WebSearch
 model: claude-opus-5-5
 ---
