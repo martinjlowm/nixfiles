@@ -5,20 +5,20 @@
     "": {
       "name": "nixfiles-workflows",
       "dependencies": {
-        "@factbird/cdkactions": "^2.2.0",
+        "@factbird/cdkactions": "^2.3.0",
         "constructs": "^10.4.2",
       },
       "devDependencies": {
-        "@factbird/cdkactions-cli": "^2.2.0",
+        "@factbird/cdkactions-cli": "^2.3.0",
         "@types/node": "^24.0.0",
         "typescript": "^5.7.3",
       },
     },
   },
   "packages": {
-    "@factbird/cdkactions": ["@factbird/cdkactions@2.2.0", "", { "dependencies": { "js-yaml": "^4.0.0", "ts-dedent": "^2.2.0" }, "peerDependencies": { "constructs": "^10.4.2" } }, "sha512-ZmcR4ElkxzrB6xN0HVy05KCW4bww/yOoRzq3WafKQi0ZBRzo0oUDz0VIJrcq5reS2EOoD86IeLY31kwfWImUJA=="],
+    "@factbird/cdkactions": ["@factbird/cdkactions@2.3.0", "", { "dependencies": { "js-yaml": "^4.0.0", "ts-dedent": "^2.2.0" }, "peerDependencies": { "constructs": "^10.4.2" } }, "sha512-ZsVdko/8zIT1IYIvDemAjUYMHDLZ/lDcW2sCXB2f/zpcpbu9OXgR3EVxr4KfEnPf45UvVabzt+J4JbYQ0C/JRQ=="],
 
-    "@factbird/cdkactions-cli": ["@factbird/cdkactions-cli@2.2.0", "", { "dependencies": { "@factbird/cdkactions": "2.2.0", "constructs": "^10.4.2", "fs-extra": "^11.3.0", "yaml": "^2.7.1", "yargs": "^16.2.0" }, "bin": { "cdkactions": "bin/cdkactions" } }, "sha512-avAOlHnKSGN7XwdrWtDakdzUVW+AZv7CmYoAsapjpPTdLKDzSflp7CyKktxQC+ss3OfIVodIUEnnrkrt3R8q+A=="],
+    "@factbird/cdkactions-cli": ["@factbird/cdkactions-cli@2.3.0", "", { "dependencies": { "@factbird/cdkactions": "2.3.0", "constructs": "^10.4.2", "fs-extra": "^11.3.0", "yaml": "^2.7.1", "yargs": "^16.2.0" }, "bin": { "cdkactions": "bin/cdkactions" } }, "sha512-Hi1iG7EhDbuk6Mzbmkdx/BFrfJtHuinIMNEqpTaqd4DmDNF8JVXkVe+SgtdiTMAN6VRM7PMiprHI16Li62qrZA=="],
 
     "@types/node": ["@types/node@24.19.2", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ=="],
 
