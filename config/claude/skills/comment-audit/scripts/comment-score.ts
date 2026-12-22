@@ -64,6 +64,16 @@ const QUESTIONS = {
         'The comment states a constraint, limit or behaviour the code must respect, even when it names what that constraint rules out in a clause.',
     },
   },
+  effectUnstated: {
+    type: 'noul',
+    instructions:
+      'Does `comment` describe only what would happen without `code`, or the default that `code` replaces, and leave the reader to infer what `code` achieves?',
+    criteria: {
+      true: 'No sentence of the comment states the effect the code has. The comment tells the problem, the default behaviour or the failure, and the reader must work out the resulting behaviour.',
+      false:
+        'The comment states the behaviour or property that holds because of the code, even if it also names what that prevents. A comment that states an external limit or hazard and then the choice it forces also counts as false.',
+    },
+  },
   intoCode: {
     type: 'noul',
     instructions:
@@ -129,6 +139,7 @@ async function signalsFor(comment: string, code: string, otherComments: string[]
     restates: noul('restates')!,
     history: noul('history')!,
     alternative: noul('alternative')!,
+    effectUnstated: noul('effectUnstated')!,
     intoCode: noul('intoCode')!,
     duplicate: noul('duplicate'),
     value: { score: value.score, confidence: value.confidence },
@@ -292,10 +303,10 @@ function renderText(report: Awaited<ReturnType<typeof audit>>): string {
     if (!worthReading(comment)) {
       continue;
     }
-    const { restates, history, alternative, intoCode, duplicate, value } = comment.signals;
+    const { restates, history, alternative, effectUnstated, intoCode, duplicate, value } = comment.signals;
     out.push(
       `${comment.path}:${comment.startLine}-${comment.endLine} [${comment.actions.join(', ')}]${comment.uncertain.length ? ` uncertain: ${comment.uncertain.join(', ')}` : ''}`,
-      `  restates ${restates.toFixed(2)} history ${history.toFixed(2)} alternative ${alternative.toFixed(2)} into-code ${intoCode.toFixed(2)} duplicate ${duplicate?.toFixed(2) ?? '-'} value ${value.score.toFixed(2)} (conf ${value.confidence.toFixed(2)})${comment.signals.historyMarkers.length ? ` markers: ${comment.signals.historyMarkers.join(', ')}` : ''} lines ${comment.commentLines}/${comment.codeLines}`,
+      `  restates ${restates.toFixed(2)} history ${history.toFixed(2)} alternative ${alternative.toFixed(2)} effect-unstated ${effectUnstated.toFixed(2)} into-code ${intoCode.toFixed(2)} duplicate ${duplicate?.toFixed(2) ?? '-'} value ${value.score.toFixed(2)} (conf ${value.confidence.toFixed(2)})${comment.signals.historyMarkers.length ? ` markers: ${comment.signals.historyMarkers.join(', ')}` : ''} lines ${comment.commentLines}/${comment.codeLines}`,
       ...comment.text.split('\n').map((line) => `  | ${line}`),
       '',
     );
@@ -318,10 +329,10 @@ async function calibrate(file: string) {
   });
   const out: string[] = [];
   for (const result of results) {
-    const { restates, history, alternative, intoCode, duplicate, value } = result.signals;
+    const { restates, history, alternative, effectUnstated, intoCode, duplicate, value } = result.signals;
     out.push(
       `${result.agrees ? 'ok  ' : 'MISS'} ${result.name}: expect [${result.expect}] got [${result.actions}]${result.uncertain.length ? ` ?${result.uncertain}` : ''}`,
-      `     restates ${restates.toFixed(2)} history ${history.toFixed(2)} alternative ${alternative.toFixed(2)} into-code ${intoCode.toFixed(2)} duplicate ${duplicate?.toFixed(2) ?? '-'} value ${value.score.toFixed(2)}/${value.confidence.toFixed(2)}${result.signals.historyMarkers.length ? ` markers: ${result.signals.historyMarkers}` : ''}`,
+      `     restates ${restates.toFixed(2)} history ${history.toFixed(2)} alternative ${alternative.toFixed(2)} effect-unstated ${effectUnstated.toFixed(2)} into-code ${intoCode.toFixed(2)} duplicate ${duplicate?.toFixed(2) ?? '-'} value ${value.score.toFixed(2)}/${value.confidence.toFixed(2)}${result.signals.historyMarkers.length ? ` markers: ${result.signals.historyMarkers}` : ''}`,
     );
   }
   const agreed = results.filter((result) => result.agrees).length;

@@ -136,5 +136,23 @@
     "comment": "DUO firmware below 4.4.0 reads the signature into a 64-byte string that a\nfull base64 signature overflows, so it gets a placeholder it never verifies.",
     "code": "let signature = if device.is_duo() && device.firmware < Version::new(4, 4, 0) {\n    SIGNATURE_PLACEHOLDER.to_owned()\n} else {\n    step.signature.clone()\n};",
     "expect": ["keep"]
+  },
+  {
+    "name": "states the default the block replaces (gRPC runtime)",
+    "comment": "Queries run on the CPU runtime, so the gRPC channel would otherwise drive its\nsockets on CPU workers.",
+    "code": "let channel = Endpoint::from_shared(url)?\n    .executor(RuntimeExecutor::new(io_runtime.clone()))\n    .connect_lazy();",
+    "expect": ["state-effect"]
+  },
+  {
+    "name": "states the failure the block avoids (gRPC runtime)",
+    "comment": "The first query runs on the CPU runtime. A channel without a handle joins it\nthere, and its socket I/O competes with query planning.",
+    "code": "let channel = Endpoint::from_shared(url)?\n    .executor(RuntimeExecutor::new(io_runtime.clone()))\n    .connect_lazy();",
+    "expect": ["state-effect"]
+  },
+  {
+    "name": "keep: states the effect, then the consequence (gRPC runtime)",
+    "comment": "gRPC socket I/O runs on the IO runtime, so it does not compete with query\nplanning on the CPU runtime.",
+    "code": "let channel = Endpoint::from_shared(url)?\n    .executor(RuntimeExecutor::new(io_runtime.clone()))\n    .connect_lazy();",
+    "expect": ["keep"]
   }
 ]
