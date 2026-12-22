@@ -16,6 +16,7 @@ const quiet: Signals = {
   restates: 0.1,
   history: 0.1,
   alternative: 0.1,
+  effectUnstated: 0.1,
   intoCode: 0.1,
   duplicate: null,
   value: { score: 1.9, confidence: 0.9 },
@@ -125,6 +126,16 @@ describe('verdict', () => {
 
   it('removes a restatement and drops the weaker trim', () => {
     const signals = { ...quiet, restates: 0.9, alternative: 0.9 };
+    assert.deepEqual(verdict(signals, { commentLines: 1, codeLines: 1 }).actions, ['remove']);
+  });
+
+  it('asks for the effect of a comment that states only what the code avoids', () => {
+    const signals = { ...quiet, effectUnstated: 0.9 };
+    assert.deepEqual(verdict(signals, { commentLines: 2, codeLines: 3 }).actions, ['state-effect']);
+  });
+
+  it('removes a restatement instead of asking for its effect', () => {
+    const signals = { ...quiet, restates: 0.9, effectUnstated: 0.9 };
     assert.deepEqual(verdict(signals, { commentLines: 1, codeLines: 1 }).actions, ['remove']);
   });
 

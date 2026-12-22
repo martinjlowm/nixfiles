@@ -62,15 +62,18 @@ tense, for a reader who never saw the diff that introduced it.
 - **Earn the comment.** Write one for a design fact bound to that site that neither the code
   nor its names make obvious. Delete a comment that narrates the line below it. A paragraph
   above a short function usually means the function needs a better name.
+- **State the effect, then the consequence.** Say what holds because of the block, then what
+  follows from it: "gRPC socket I/O runs on the IO runtime, so it does not compete with query
+  planning on the CPU runtime." A default the block replaces or a failure it avoids can
+  support the effect, never stand in for it.
 - **One fact, one site.** Put it where the reader makes the decision it governs. Leave the
   other sites bare, so a change to the rule has one place to update.
 - **One sentence per fact.** A safety claim states the property that holds it up, once. It
   claims the general property, not the arrangement that satisfies it today.
 
 ```ts
-// The push endpoint rotates over a subscription's life, so it cannot key the
-// table. (userPool#userSub, deviceId) stays fixed, so a rotation overwrites the
-// device's own row instead of orphaning it.
+// (userPool#userSub, deviceId) stays fixed over a subscription's life, so a
+// rotated push endpoint overwrites the device's own row instead of orphaning it.
 ```
 
 Before committing code that adds comments, run the `comment-audit` skill over the diff and
