@@ -96,7 +96,9 @@ Three flake inputs supply skills from outside `config/claude/skills/`. All are
 | `fleet-conversation` | `agent-skills` (FactbirdHQ/agent-skills) | `fleet-conversation` |
 | Every `dial9-*` skill | `agent-skills` (FactbirdHQ/agent-skills) | `import "${inputs.agent-skills}/dial9"` |
 | `show-me` | `humanlayer-skills` (humanlayer/skills) | `plugins/show-me/skills/show-me` |
+| `grilling` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/grilling` |
 | `retro` | `mattpocock-skills` (mattpocock/skills) | `skills/engineering/retro` |
+| `wait-what` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/wait-what` |
 | `writing-for-agents` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/writing-for-agents` |
 
 agent-skills pins dial9-rs/dial9 as its own `dial9` flake input. Its `dial9/default.nix`
@@ -106,8 +108,8 @@ directory in the copy. Upstream's links into `dial9-viewer/ui/` then resolve und
 `~/.claude/skills`. The `dial9-*` scripts find `dial9-toolkit/scripts/` in a sibling
 directory.
 
-`show-me` and `retro` set `disable-model-invocation`, so only the user can invoke them as
-skills. `retro` loads `writing-for-agents` as its first step.
+`show-me`, `retro` and `wait-what` set `disable-model-invocation`, so only the user can
+invoke them as skills. `retro` loads `writing-for-agents` as its first step.
 The diagram rule in `rules/writing.md` and `pr-description` read its `SKILL.md` from
 `~/.claude/skills/show-me/` for the views a diagram or a PR body draws.
 

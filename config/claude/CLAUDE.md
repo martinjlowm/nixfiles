@@ -29,3 +29,4 @@ that stay on `gh`.
 Image uploads use the `github-session` backend, documented in the `image-upload` skill's
 `backends/github-session.md`.
 
+When grilling, finish every fact lookup that a round depends on before you send the round.
