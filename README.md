@@ -46,9 +46,9 @@ curl -fsSL https://raw.githubusercontent.com/martinjlowm/nixfiles/master/bootstr
 ## 📦 What is in here
 
 🤖 **Sandboxed Claude Code.** `claude-code` wraps the upstream binary in safehouse on macOS and
-bubblewrap on Linux, with the codegraph MCP server attached. Three further flavours add
+bubblewrap on Linux, with the codegraph MCP server attached. Four further flavours add
 integrations for their own work: `claude-pm` for Notion, Figma and Drata, `claude-ops` for
-Sentry and Datadog, `claude-dbg` for SignOZ.
+Sentry and Datadog, `claude-dbg` for SignOZ, `claude-rea` for reverse engineering with REA.
 
 🔁 **Agent loops.** `loop` runs a Claude session against a spec file over and over, tracking
 progress on disk and reading control tokens out of each iteration's output. `fix` is the

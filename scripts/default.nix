@@ -8,6 +8,9 @@
   # The wrapped claude-code package, for claude-system-prompt, which captures
   # the prompt of the binary inside it. Only claude-code.nix passes this.
   claude-code ? null,
+  # The package set of the nextNixpkgsClaude flake input, for claude-rea. Only
+  # modules/darwin/packages.nix passes this.
+  nextPkgsClaude ? null,
   ...
 }: let
   wezterm = pkgs.wezterm;
@@ -28,6 +31,38 @@
       mkdir -p $out/bin
       makeWrapper ${pkgs.nodejs}/bin/node $out/bin/chrome-devtools-mcp \
         --add-flags "$out/lib/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js"
+    '';
+  };
+
+  # The npm tarball bundles its dependencies. Upstream's flake builds for Linux
+  # only. REA 7 refuses a Node.js 24 older than 24.22.1.
+  rea = pkgs.stdenvNoCC.mkDerivation rec {
+    pname = "rea-agents";
+    version = "7.2.0";
+    src = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/rea-agents/-/rea-agents-${version}.tgz";
+      hash = "sha512-cI5q3PhNHIhvpKtY3tqkIDcdfo79S2gcM3xtzzkkz1YYqEyfk7uvu20niLCqvMqyS4Eel03cEfxzg3xj8Ku4pg==";
+    };
+    nativeBuildInputs = [pkgs.makeWrapper];
+    unpackPhase = ''
+      mkdir -p $out/lib/rea-agents
+      tar xzf $src --strip-components=1 -C $out/lib/rea-agents
+    '';
+    # /bin/ps is setuid, and the sandbox refuses to execute a setuid binary.
+    patchPhase = ''
+      grep -rlF '"/bin/ps"' $out/lib/rea-agents/dist | while read -r file; do
+        substituteInPlace "$file" --replace-fail '"/bin/ps"' '"${pkgs.unixtools.ps}/bin/ps"'
+      done
+    '';
+    dontFixup = true;
+    # A project shell can preload its own modules through NODE_OPTIONS, and
+    # select an SDK that the Command Line Tools' swiftc rejects.
+    installPhase = ''
+      makeWrapper ${nextPkgsClaude.nodejs_24}/bin/node $out/bin/rea \
+        --unset NODE_OPTIONS \
+        --unset SDKROOT \
+        --unset DEVELOPER_DIR \
+        --add-flags "$out/lib/rea-agents/scripts/rea.mjs"
     '';
   };
 
@@ -316,6 +351,30 @@ in {
       datadog-mcp = {
         type = "http";
         url = "https://mcp.datadoghq.eu/api/unstable/mcp-server/mcp";
+      };
+    };
+  };
+  claude-rea = mkClaudeFlavor {
+    name = "claude-rea";
+    purpose = "Reverse engineering — REA with Ghidra and Hopper for binaries, apps and recordings";
+    # REA compiles a Swift helper before it starts an engine. The sandbox hides
+    # swiftc, the helper cache and Hopper, and rejects a grant for a missing path.
+    preExec = ''
+      mkdir -p "$HOME/Library/Caches/rea"
+      REA_RO_DIRS=/Library/Developer/CommandLineTools
+      if [[ -d "/Applications/Hopper Disassembler.app" ]]; then
+        REA_RO_DIRS+=":/Applications/Hopper Disassembler.app"
+      fi
+      set -- "$@" --add-dirs-ro="$REA_RO_DIRS" --add-dirs="$HOME/Library/Caches/rea"
+    '';
+    mcpServers = {
+      rea = {
+        command = "${rea}/bin/rea";
+        args = ["mcp"];
+        env = {
+          GHIDRA_INSTALL_DIR = "${nextPkgsClaude.ghidra}/lib/ghidra";
+          JAVA_HOME = nextPkgsClaude.openjdk25.home;
+        };
       };
     };
   };

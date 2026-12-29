@@ -50,12 +50,12 @@
     extraPkgs ? {},
   }: let
     homeSpecialArgs = mkHomeSpecialArgs {inherit system;};
-    inherit (homeSpecialArgs) pkgs nextPkgs nextPkgsDevenv;
+    inherit (homeSpecialArgs) pkgs nextPkgs nextPkgsDevenv nextPkgsClaude;
   in
     inputs.nix-darwin.lib.darwinSystem {
       inherit pkgs;
       specialArgs = {
-        inherit inputs nextPkgs nextPkgsDevenv hostname username;
+        inherit inputs nextPkgs nextPkgsDevenv nextPkgsClaude hostname username;
       };
       modules =
         [

@@ -69,7 +69,7 @@ and `x86_64-linux`.
 | `nixpkgs` | FlakeHub `DeterminateSystems/nixpkgs-26.05-chilled` | Base package set, `nixos-26.05` behind a cooldown. |
 | `nextNixpkgs` | pinned revision | Newer packages, exposed as `nextPkgs`. |
 | `nextNixpkgsDevenv` | pinned revision | Newer devenv, exposed as `nextPkgsDevenv`. |
-| `nextNixpkgsClaude` | pinned revision | Newer Claude Code, exposed as `nextPkgsClaude`. |
+| `nextNixpkgsClaude` | pinned revision | Newer Claude Code and Ghidra, exposed as `nextPkgsClaude`. |
 | `nix-darwin` | `nix-darwin-26.05` | macOS system layer. Follows `nixpkgs`. |
 | `home-manager` | `release-26.05` | Home configuration. Follows `nixpkgs`. |
 | `onepassword-secrets` | `brizzbuzz/opnix` | Secret material from 1Password. Follows `nixpkgs`. |

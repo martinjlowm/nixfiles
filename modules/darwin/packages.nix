@@ -4,6 +4,7 @@
   pkgs,
   nextPkgs,
   nextPkgsDevenv,
+  nextPkgsClaude,
   ...
 }: let
   pnpWrap = {
@@ -153,6 +154,9 @@ in {
       git-lfs
       nextPkgsDevenv.devenv
 
+      # Reverse engineering. REA needs Ghidra 12.2 or a later 12.x.
+      nextPkgsClaude.ghidra
+
       # Image processing
       imagemagick
 
@@ -189,7 +193,10 @@ in {
       zstd
     ]
     ++ (let
-      scripts = pkgs.callPackage ../../scripts {signozPort = config.services.signoz.port;};
+      scripts = pkgs.callPackage ../../scripts {
+        inherit nextPkgsClaude;
+        signozPort = config.services.signoz.port;
+      };
     in [
       scripts.worktree
       scripts.rmtree
@@ -210,6 +217,7 @@ in {
       scripts.claude-pm
       scripts.claude-ops
       scripts.claude-dbg
+      scripts.claude-rea
       scripts.git-most-changed
       scripts.git-contributor-rankings
       scripts.git-recent-contributors
