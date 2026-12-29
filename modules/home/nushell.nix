@@ -4,10 +4,11 @@
   lib,
   ...
 }: let
-  inherit (pkgs.stdenv) isDarwin;
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
 in {
   programs.nushell = {
     enable = true;
+    loadSessionVariables = false;
 
     shellAliases =
       {

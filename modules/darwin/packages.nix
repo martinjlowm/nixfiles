@@ -183,9 +183,7 @@ in {
       discord
 
       # LaTeX
-      (texlive.combine {
-        inherit (texlive) scheme-medium inter titlesec svg transparent;
-      })
+      (texliveMedium.withPackages (ps: [ps.inter ps.titlesec ps.svg ps.transparent]))
       texlab
 
       # localproxy

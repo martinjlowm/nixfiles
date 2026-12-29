@@ -223,7 +223,7 @@ in {
   };
   claude-system-prompt = pkgs.writeShellApplication {
     name = "claude-system-prompt";
-    runtimeInputs = [pkgs.nodejs_24] ++ pkgs.lib.optional pkgs.stdenv.isLinux pkgs.util-linux;
+    runtimeInputs = [pkgs.nodejs_24] ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.util-linux;
     text = ''
       exec node --no-warnings ${./claude-system-prompt}/claude-system-prompt.ts "''${1:-${claude-code.unwrapped}/bin/claude}"
     '';
