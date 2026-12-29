@@ -35,7 +35,9 @@
   # so the two ship together.
   mattpocockSkills = {
     codebase-design = "engineering/codebase-design";
+    grilling = "productivity/grilling";
     retro = "engineering/retro";
+    wait-what = "productivity/wait-what";
     writing-for-agents = "productivity/writing-for-agents";
   };
   scripts = pkgs.callPackage ../../scripts {
