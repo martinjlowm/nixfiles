@@ -55,6 +55,14 @@ nix flake update nixpkgs
 The three `nextNixpkgs*` inputs are pinned to explicit revisions rather than a branch, so
 `nix flake update` will not move them. Bump the revision in `flake.nix` to move one.
 
+## Move to a new Rust release
+
+`rustToolchain` in `overlays/default.nix` names the Rust release for the shell's `cargo` and
+`rust-analyzer`, and for the Rust packages this repository builds. Set it to another
+`rustPackages_1_*` attribute to move it.
+
+If `nixpkgs` does not have that attribute yet, update the `nixpkgs` input first.
+
 ## Review the system prompt of a Claude Code upgrade
 
 After you move `nextPkgsClaude` to a new Claude Code version, rebuild your home directory.

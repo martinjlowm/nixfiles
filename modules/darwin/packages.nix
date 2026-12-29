@@ -41,7 +41,7 @@
     bin = "${pkgs.vscode-langservers-extracted}/lib/node_modules/vscode-langservers-extracted/bin/vscode-json-language-server";
   };
   agent-browser = let
-    unwrapped = pkgs.rustPlatform.buildRustPackage rec {
+    unwrapped = pkgs.rustToolchain.rustPlatform.buildRustPackage rec {
       pname = "agent-browser";
       version = "0.25.3";
 
@@ -142,8 +142,8 @@ in {
       zeroshot
 
       # Development - Rust
-      rust-analyzer
-      cargo
+      (rust-analyzer.override {inherit (rustToolchain) rustPlatform;})
+      rustToolchain.cargo
       biome
 
       # Development - Java
