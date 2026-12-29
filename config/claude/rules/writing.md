@@ -52,22 +52,25 @@ partly run has not passed.
 A comment states what the code does and what makes it correct. Write it in the present
 tense, for a reader who never saw the diff that introduced it.
 
-- **Name it first.** Put every fact a name, type or assertion can hold into the code. Name a
-  value with full nouns and the unit or qualifier last (`heartbeat_age_ms`, `latency_ms_max`).
-  Name a function by its verb. Extract a labelled step into a function, and write an
-  invariant as an assertion. A comment holds only what is left.
+- **Name it first.** Put every fact a name, type or assertion can hold into the code. Extract
+  a labelled step into a function, and write an invariant as an assertion. A comment holds
+  only what is left.
 - **Ask where the reader looks for it.** Put what only parses next to the diff in the commit
   message or PR body. That covers what the code did before, rollout order, temporary state,
   ticket numbers and the incident behind it. In the code it outlives the world it describes.
 - **Earn the comment.** Write one for a design fact bound to that site that neither the code
-  nor its names make obvious. Delete a comment that narrates the line below it. A paragraph
-  above a short function usually means the function needs a better name.
+  nor its names make obvious. Delete a comment that narrates the line below it. Delete the
+  first sentence of a doc comment if it rephrases the name, the type or the signature. A
+  paragraph above a short function usually means the function needs a better name.
 - **State the effect, then the consequence.** Say what holds because of the block, then what
   follows from it: "gRPC socket I/O runs on the IO runtime, so it does not compete with query
   planning on the CPU runtime." A default the block replaces or a failure it avoids can
   support the effect, never stand in for it.
-- **One fact, one site.** Put it where the reader makes the decision it governs. Leave the
-  other sites bare, so a change to the rule has one place to update.
+- **One fact, one site.** Search the crate or package for the fact before you write it. If
+  another comment states it, write nothing. Put it where the reader makes the decision it
+  governs. Leave the other sites bare, so a change to the rule has one place to update.
+- **Correct what the change made false.** Reread the comments around each changed line, and
+  each comment that names a changed item.
 - **One sentence per fact.** A safety claim states the property that holds it up, once. It
   claims the general property, not the arrangement that satisfies it today.
 

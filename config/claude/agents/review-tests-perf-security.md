@@ -21,13 +21,12 @@ and skip what a formatter or linter catches.
 
 ## Test quality
 
-1. Fewer tests with the same coverage. Flag redundant cases.
+1. Judge each test by "Write tests that can fail" in the code rules. Flag redundant cases.
 2. A failing test gets fixed, never disabled, for example by correcting its data to match
    naming conventions.
-3. Snapshot tests for plain structures rather than field-by-field assertions.
-4. No instrumentation or tracing in test code unless it is the subject.
-5. Test helpers default sensibly, returning false or empty rather than throwing.
-6. A test that restates a declaration is a finding. In declarative code, such as CDK
+3. No instrumentation or tracing in test code unless it is the subject.
+4. Test helpers default sensibly, returning false or empty rather than throwing.
+5. A test that restates a declaration is a finding. In declarative code, such as CDK
    constructs, Terraform or a config object, the declaration is the specification. Flag a
    test when both of these hold:
    - It synthesizes or loads the declaration, then asserts the literal values the

@@ -7,15 +7,14 @@ home-manager `programs.claude-code` module. The package comes from `nextPkgsClau
 
 | Source | Deployed as |
 | --- | --- |
-| `config/claude/CLAUDE.md`, then `config/claude/rules/github.md` and `rules/writing.md` | `programs.claude-code.context`, concatenated in that order into `~/.claude/CLAUDE.md` |
+| `config/claude/CLAUDE.md`, then every `config/claude/rules/*.md` in name order | `programs.claude-code.context`, concatenated into `~/.claude/CLAUDE.md` |
 | `config/claude/agents/<name>.md` | Subagent `<name>` |
 | `config/claude/commands/<name>.md` | Command `<name>` |
 | `config/claude/skills/<name>/` | Skill `<name>` |
 
-Agents, commands and skills are enumerated by reading the directory at evaluation time, so a
-new file is picked up by adding it and rebuilding. Agent and command names drop the `.md`
-suffix; skill names are the directory names. Rules files are not enumerated. The
-`sharedRules` list in `modules/home/claude-code.nix` names them. `config/claude/loops/` and
+Rules, agents, commands and skills are enumerated by reading the directory at evaluation
+time, so a new file is picked up by adding it and rebuilding. Agent and command names drop the
+`.md` suffix; skill names are the directory names. `config/claude/loops/` and
 `config/claude/templates/` are not deployed to `~/.claude`; the packages that use them read
 them from the Nix store.
 
@@ -25,10 +24,12 @@ them from the Nix store.
 
 | File | Covers |
 | --- | --- |
+| `code.md` | JSON types, logic apart from I/O, the premise of a change, types for rules, reuse, failures, message consumers, names, tests, checks before a push |
+| `disclosure.md` | The line that marks agent-written text on GitHub |
 | `github.md` | Mentions, draft PRs, `pr-description`, one change per PR, review requests and the merge queue, shared ground, review threads, posting once |
 | `writing.md` | `unslop` and its six binding items, claiming only checked work, code comments, aligned diagrams, the four documentation modes |
 
-The mj-agents fleet builds its house rules from the same two files, read from its
+The mj-agents fleet builds its house rules from the same files, read from its
 `claude-config` flake input.
 
 ## Agents
