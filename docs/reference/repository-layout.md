@@ -66,10 +66,10 @@ and `x86_64-linux`.
 
 | Input | Tracks | Purpose |
 | --- | --- | --- |
-| `nixpkgs` | FlakeHub `DeterminateSystems/nixpkgs-26.05-chilled` | Base package set, `nixos-26.05` behind a cooldown. |
+| `nixpkgs` | FlakeHub `DeterminateSystems/nixpkgs-26.11-chilled` | Base package set, `nixos-26.11` behind a cooldown. |
 | `nextNixpkgs` | pinned revision | Newer packages, exposed as `nextPkgs`. |
 | `nextNixpkgsDevenv` | pinned revision | Newer devenv, exposed as `nextPkgsDevenv`. |
 | `nextNixpkgsClaude` | pinned revision | Newer Claude Code, exposed as `nextPkgsClaude`. |
-| `nix-darwin` | `nix-darwin-26.05` | macOS system layer. Follows `nixpkgs`. |
-| `home-manager` | `release-26.05` | Home configuration. Follows `nixpkgs`. |
+| `nix-darwin` | `nix-darwin-26.11` | macOS system layer. Follows `nixpkgs`. |
+| `home-manager` | `release-26.11` | Home configuration. Follows `nixpkgs`. |
 | `onepassword-secrets` | `brizzbuzz/opnix` | Secret material from 1Password. Follows `nixpkgs`. |
