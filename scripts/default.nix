@@ -8,8 +8,8 @@
   # The wrapped claude-code package, for claude-system-prompt, which captures
   # the prompt of the binary inside it. Only claude-code.nix passes this.
   claude-code ? null,
-  # The package set of the nextNixpkgsClaude flake input, for claude-rea. Only
-  # modules/darwin/packages.nix passes this.
+  # The package set of the nextNixpkgsClaude flake input, for claude-rea and
+  # signoz-mcp-server. Only modules/darwin/packages.nix passes this.
   nextPkgsClaude ? null,
   ...
 }: let
@@ -137,18 +137,19 @@
       '';
     };
 
-  signoz-mcp-server = pkgs.buildGoModule rec {
+  # Its go.mod requires Go 1.26.12, which is newer than the one in `pkgs`.
+  signoz-mcp-server = (pkgs.buildGoModule.override {go = nextPkgsClaude.go_1_26;}) rec {
     pname = "signoz-mcp-server";
-    version = "0.1.2";
+    version = "1.3.0";
 
     src = pkgs.fetchFromGitHub {
       owner = "SigNoz";
       repo = "signoz-mcp-server";
       tag = "v${version}";
-      hash = "sha256-Epr8tub6BdbNnyPIbR3r37GXikREwz+8SFyUGcBdVtw=";
+      hash = "sha256-das0e27nm94M+ZctANgdvOHTo/bsbpnglZbdMc9tfAk=";
     };
 
-    vendorHash = "sha256-MKm5he3bwwJUTCJ/L986lRGN0mYaWI5rOaeQyg/QeU8=";
+    vendorHash = "sha256-OxfaStD5Wy9Q1BUvsJ7tiZrqt9kPaCV6YRpTZyRWPj4=";
 
     subPackages = ["cmd/server"];
 
