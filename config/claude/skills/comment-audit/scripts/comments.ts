@@ -294,13 +294,14 @@ export type Signals = {
   restates: number;
   history: number;
   alternative: number;
+  effectUnstated: number;
   intoCode: number;
   duplicate: number | null;
   value: { score: number; confidence: number };
   historyMarkers: string[];
 };
 
-export type Action = 'remove' | 'move-to-commit' | 'into-code' | 'dedupe' | 'trim' | 'keep';
+export type Action = 'remove' | 'move-to-commit' | 'into-code' | 'dedupe' | 'trim' | 'state-effect' | 'keep';
 
 export type Thresholds = {
   /** A Noul at or above this is a finding. */
@@ -344,6 +345,7 @@ export function verdict(
     ['intoCode', signals.intoCode, 'into-code'],
     ['duplicate', signals.duplicate, 'dedupe'],
     ['alternative', signals.alternative, 'trim'],
+    ['effectUnstated', signals.effectUnstated, 'state-effect'],
   ];
   for (const [name, probability, action] of nouls) {
     if (probability === null) {
@@ -373,6 +375,7 @@ export function verdict(
   if (actions.has('remove')) {
     actions.delete('trim');
     actions.delete('dedupe');
+    actions.delete('state-effect');
   }
   if (actions.size === 0) {
     if (valueUnsure) {

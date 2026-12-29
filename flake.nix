@@ -2,17 +2,17 @@
   description = "NixOS and nix-darwin configurations";
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.05-chilled/0.1";
+    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.11-chilled/0.1";
     nextNixpkgsDevenv.url = "github:NixOS/nixpkgs/aa48d347080940b8a2b8d2f48228674e280a3514";
     nextNixpkgs.url = "github:NixOS/nixpkgs/d1c2cd5033acedf3f29affd8d44e288107e95238";
     nextNixpkgsClaude.url = "github:NixOS/nixpkgs/8af00bb1b5e91881c0a86ee3384532f48e5e4a1a";
 
-    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
 
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-rosetta-builder.url = "github:cpick/nix-rosetta-builder";

@@ -1,6 +1,6 @@
 ---
 name: rust-performance
-description: Find and remove the hidden CPU cost in Rust code on a hot path, such as heap allocations, copies of large values, repeated hashing, idle cores and the wrong container operation. Use when writing or changing Rust that runs per request, per row or per item of unbounded input, when a profile or trace names a Rust function as slow, and when reviewing such a change.
+description: Find and remove the hidden CPU cost in Rust code on a hot path, such as heap allocations, copies of large values, repeated hashing, idle cores, the wrong container operation, a system call per small write and a sort of more than the caller reads. Use when writing or changing Rust that runs per request, per row or per item of unbounded input, when a profile or trace names a Rust function as slow, and when reviewing such a change.
 ---
 
 # Rust performance
@@ -19,8 +19,13 @@ once at startup or on a small fixed input is not a hot path. Leave it as the cle
 | `__memcpy*`, `Vec::spec_extend`, `RawVec*::finish_grow`, `reserve` | a `Vec` that grows, or large values that move | 1, 2 |
 | `malloc`, `free`, `String::clone`, `to_owned`, `to_string` | an allocation per item | 1 |
 | `Hash::hash`, `HashMap::get`, `contains_key` | a key hashed more than once | 3 |
+| a constructor under `or_insert`, `unwrap_or` or `ok_or` | a value built and then dropped | 3 |
+| `<[T]>::contains` or `PartialEq::eq` over a sorted slice | a linear scan where a binary search does | 3 |
 | `ptr::copy` under `Vec::remove` or `Vec::insert` | elements that shift | 5 |
 | one busy core while the others sit idle | sequential work that has no dependency | 4 |
+| `write`, `__write_nocancel`, `<File as Write>::write` | one system call per small write | 6 |
+| a key function, such as `to_lowercase`, under `sort_by` | a sort key computed again per comparison | 7 |
+| `slice::sort*` where the caller reads only the first items | a full sort for a top-k answer | 7 |
 
 3. Write a benchmark of the function with input of production size before the change.
    Run the same benchmark after the change. Report both figures.
@@ -41,6 +46,11 @@ once at startup or on a small fixed input is not a hot path. Leave it as the cle
 - Remove a `.collect()` whose `Vec` only feeds another iterator. Chain the iterators.
 - If many items share one large value, share it with `Arc<T>` or a reference. Do not clone it
   into each item.
+- If you build many short collections and most hold at most N items, store them inline with
+  `smallvec::SmallVec<[T; N]>`. Up to N items, it does not allocate. Past N, it moves the
+  items to the heap like a `Vec`.
+- Keep N small. Each inline slot adds `size_of::<T>()` to the value, and rule 2 says what a
+  large value costs. `SmallVec` is a new dependency, so keep it only if a benchmark shows a gain.
 
 ### 2. Size and fill a `Vec` once
 
@@ -56,9 +66,18 @@ once at startup or on a small fixed input is not a hot path. Leave it as the cle
 
 - Use the entry API: `*counts.entry(key).or_insert(0) += 1`. The sequence `contains_key`,
   then `insert`, then `get_mut` hashes the key three times.
+- Build a value only when the map needs it. `or_insert(build(id))` calls `build` on every
+  call, also when the key exists. Use `or_insert_with(|| build(id))`.
+- The same applies to `unwrap_or` against `unwrap_or_else`, and `ok_or` against `ok_or_else`.
+  Clippy's `or_fun_call` lint finds these calls. The lint is in the `nursery` group, so it
+  runs only if you enable it.
 - Look up a value once before a loop when the key does not change in the loop.
 - Sort or index once. Do not search a list per item when a sorted list or a map gives the
   answer in one step.
+- If a slice is sorted, search it with `binary_search(&x).is_ok()`, not `contains(&x)`.
+  `binary_search` is O(log n), and `contains` is O(n). Use `partition_point` for a bound.
+- `binary_search` on an unsorted slice returns a wrong answer without an error. State the
+  order where the code relies on it: `debug_assert!(ids.is_sorted())`.
 
 ### 4. Use every core for independent work
 
@@ -80,6 +99,33 @@ once at startup or on a small fixed input is not a hot path. Leave it as the cle
 - To remove every item that fails a test, use `retain(|x| keep(x))`. It is one O(n) pass and
   keeps the order. Prefer it to a loop of `remove` or `swap_remove` calls.
 - If you remove from the front often, use `VecDeque`.
+
+### 6. Batch small writes and reads
+
+- A `File`, a `TcpStream` and a `UnixStream` do not buffer. Each `write`, `write_all` or
+  `writeln!` on one of them is one system call.
+- Wrap the handle in `BufWriter::new(file)` once, outside the loop, and write to the
+  `BufWriter`. For many small reads, use `BufReader` in the same way.
+- Call `flush()` after the last write and return its error. `BufWriter` flushes on drop, but
+  the drop ignores a failed write.
+- `tokio::io::BufWriter` does not flush on drop. Call `flush().await` after the last write, or
+  the buffered bytes are lost.
+- For many lines to stdout, lock it once with `stdout().lock()` and wrap the lock in a
+  `BufWriter`. Stdout flushes at each newline.
+
+### 7. Sort only as much as the caller reads
+
+- If the sort key costs work to compute, such as `to_lowercase()`, use `sort_by_cached_key`.
+  It computes each key once, not once per comparison.
+- `sort_by_cached_key` allocates a buffer for the keys. If the key is a field or a cheap copy,
+  `sort_by_key` is faster.
+- If the caller reads only the first k items, partition, then sort the k items. If
+  `k < v.len()`, call `v.select_nth_unstable_by(k, cmp)`, then `v[..k].sort_by(cmp)`.
+  That is O(n) on average and O(k log k), not O(n log n).
+- `select_nth_unstable_by` changes the order of the items after k. Name the caller that
+  does not depend on that order. For one item, use `iter().max_by(..)` or `min_by(..)`.
+- If equal items need not keep their input order, use `sort_unstable` or `sort_unstable_by`.
+  It does not allocate and is usually faster than `sort`.
 
 ## Report the change
 

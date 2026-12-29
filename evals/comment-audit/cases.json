@@ -21,7 +21,10 @@
     "keep: an AWS limit forces the wildcard (rust-backend main.ts)": "src/case.ts",
     "keep: key choice that survives rotation (nixfiles writing rule)": "src/case.ts",
     "keep: guard against a concurrent edit (nest AGENTS.md, pre-reset)": "src/case.ts",
-    "keep: firmware parser limit behind a placeholder": "src/case.rs"
+    "keep: firmware parser limit behind a placeholder": "src/case.rs",
+    "states the default the block replaces (gRPC runtime)": "src/case.rs",
+    "states the failure the block avoids (gRPC runtime)": "src/case.rs",
+    "keep: states the effect, then the consequence (gRPC runtime)": "src/case.rs"
   },
   "harvested": [
     {

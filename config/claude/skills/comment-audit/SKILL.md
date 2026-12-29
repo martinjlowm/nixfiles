@@ -37,6 +37,7 @@ Each flagged block prints its actions, its signals and the comment:
 | `restates` | the names and statements below already say it |
 | `history` | it narrates the past or the change that wrote it |
 | `alternative` | it argues for the design against one not taken |
+| `effect-unstated` | it tells the default or the failure, and the reader infers what the code does |
 | `into-code` | a rename, extraction, type or assertion could carry it |
 | `duplicate` | another comment in the file or diff states the same fact |
 | `value` 0 to 2 | what a fluent reader loses on deletion: nothing, a convenience, a fact the code cannot show |
@@ -54,6 +55,7 @@ about 0.3, the file explains itself in prose. Read its kept comments again with 
 | `move-to-commit` | Cut the history. It belongs in the commit message or the PR body, where `git blame` finds it next to the change. Keep any present-tense constraint the sentence carried. |
 | `dedupe` | Keep the fact once, at the site where a reader makes the decision it governs, usually the code that enforces it. Delete it everywhere else. Both copies are flagged, so choose one. |
 | `trim` | Cut to the constraint. The defence of the design and the rejected alternative go to the PR body. |
+| `state-effect` | Rewrite it to say what holds because of the code, then the consequence. Drop the default or the failure unless it supports that effect. |
 | `keep` | Leave it. |
 
 Read `uncertain` as "decide yourself". It lists only signals that could flip the decision:

@@ -27,7 +27,7 @@ jobs:
         uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3
         with:
           branch: chore/nixpkgs-bump
-          commit-msg: "chore(nix): bump nixpkgs-26.05-chilled"
+          commit-msg: "chore(nix): bump nixpkgs-26.11-chilled"
           inputs: nixpkgs
           pr-labels: dependencies
-          pr-title: "chore(nix): bump nixpkgs-26.05-chilled"
+          pr-title: "chore(nix): bump nixpkgs-26.11-chilled"

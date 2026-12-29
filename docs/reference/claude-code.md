@@ -49,6 +49,7 @@ Every file in `config/claude/agents/` is a subagent with YAML frontmatter.
 | `review-rust-mono-items` | Compares monomorphization output between a Rust PR and its base |
 | `review-rust-performance` | Reviews hot-path cost and async use in the Rust code a PR changes |
 | `review-tests-perf-security` | Reviews conventions, coupling, tests, performance and security |
+| `review-ui-properties` | Explores the UI a PR changes with Bombadil |
 | `review-verus` | Reports the Rust unit tests in a PR that a proved Verus contract can replace |
 | `review-visual` | Runs `visual-comparison` for a PR that changes UI |
 
@@ -74,7 +75,7 @@ variable.
 
 `agent-browser`, `ffmpeg`, `frontend-design`, `gh-axi`, `image-upload`, `pr-comments`,
 `pr-description`, `pr-review`, `prd`, `resolve`, `review-protocol`, `rust-performance`,
-`tokio-async`, `unslop`, `visual-comparison`, `zendesk-ticket`.
+`tokio-async`, `ui-property-test`, `unslop`, `visual-comparison`, `zendesk-ticket`.
 
 `pr-review` sets `disable-model-invocation`, so only the user can invoke it, as
 `/pr-review [<number> | <url>] [mono]`. It checks out the PR head in a worktree under

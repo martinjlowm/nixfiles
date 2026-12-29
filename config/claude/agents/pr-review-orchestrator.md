@@ -65,6 +65,7 @@ Each angle has one owner, so two reviewers never file the same issue at differen
 | `review-rust-performance` | hot-path cost and async use, when the PR changes Rust code |
 | `review-verus` | unit tests a proved Verus contract can replace, when the PR touches Rust tests |
 | `review-visual` | screenshots against staging, when the PR touches UI; never findings |
+| `review-ui-properties` | crashes and broken states under random use, when the PR touches UI |
 
 Each reviewer reads `~/.claude/skills/review-protocol/SKILL.md`, so your dispatch carries only
 the PR's specifics.
@@ -110,10 +111,10 @@ Remember the token. On a resume, the token tells you the directory is yours.
 Subagents run in the background, and a completion notification reaches you only while your
 turn is open. So every dispatch carries `Result file: <results dir>/<name>.json`. The name is
 `tests-perf-security`, `patterns-types-errors`, `code-comments`, `scope`, `cdk-infra`,
-`visual`, `mono-items`, `datafusion`, `rust-performance`, `verus`, or `verify-<n>` for the
-nth verifier. Wait on the files in the same turn with this Bash call, in the foreground with
-tool timeout 600000. Never pass it `run_in_background`, because a background waiter outlives
-the handoff and wakes you again when it exits.
+`visual`, `ui-properties`, `mono-items`, `datafusion`, `rust-performance`, `verus`, or
+`verify-<n>` for the nth verifier. Wait on the files in the same turn with this Bash call, in
+the foreground with tool timeout 600000. Never pass it `run_in_background`, because a
+background waiter outlives the handoff and wakes you again when it exits.
 
 ```
 dir=<results dir>; names="<the names this batch spawned>"
@@ -143,7 +144,7 @@ budget is spent: 30 minutes from the spawn, or 135 minutes when the batch holds
 
 ## Phase 1: fan out
 
-Spawn the five review subagents in one message, with `review-visual` and
+Spawn the five review subagents in one message, with `review-visual`, `review-ui-properties`,
 `review-rust-mono-items`, `review-datafusion`, `review-rust-performance` and `review-verus`
 beside them when the sections below say the PR needs them.
 `review-cdk-infra` returns `{"comments": []}` for a PR with no CDK changes, which is not a
@@ -187,6 +188,16 @@ Changed UI files:
 The base ref is the `Base:` line of `<digest>/pr.md`. The visual review returns a status and
 a report path, never findings. Nothing it returns enters the aggregate or a verifier, because
 a visual difference may be what the PR intends.
+
+### The UI property review, beside the visual review
+
+Spawn `review-ui-properties` under the same condition as the visual review, with the same
+prompt. Two lines differ: the first is `UI property review of pull request <repo>#<number>.`
+and the result file is `<results dir>/ui-properties.json`. Both reviews share one dev server.
+
+Its comments enter the aggregate like any reviewer's, and its blockers go to verifiers. Its
+`skipped` status is not a degraded angle. `blocked`, or a result that never arrived or does
+not parse, goes in `degraded_angles` as `ui-properties`.
 
 ### The DataFusion review, when the PR touches DataFusion code
 

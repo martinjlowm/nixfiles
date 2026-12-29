@@ -63,9 +63,12 @@ gh pr diff <number> --repo <owner>/<repo>
   as a full URL, `https://github.com/FactbirdHQ/nest/pull/20189`, not `#20189`.
 - **A ticket reference is never the description.** `Closes #125` as the whole body moves the
   explanation into a system the reader may not be able to open.
-- **Release notes stay empty.** Keep a template's `## Release note:` headings and leave every
-  bullet blank. That section is customer copy someone else writes, and a filled line reads as
-  decided and ships.
+- **Write a release note for a user-facing fix.** If the PR fixes a bug or a support ticket,
+  and the fix changes what a user sees or does, add the template's `## Release note:`
+  section. Keep only the bullet that matches, such as `- Bug fix:`, and complete it with one
+  or two sentences for a customer. Put the section at the end of the body, above the
+  trailers and the disclosure. For any other change, leave the section out. See
+  [Release note](#release-note).
 
 ### Open on the problem
 
@@ -118,6 +121,31 @@ beside the issue, never in place of it.
 ```bash
 gh issue create --repo <owner>/<repo> --title "<problem>" --body-file <file> --type Task
 gh issue edit <number> --repo <owner>/<repo> --type Task
+```
+
+## Release note
+
+The repository's `.github/pull_request_template.md` defines the section. nest's release
+tooling reads it from the squash-merge commit and publishes each completed bullet to
+customers.
+
+- **The fix is user-facing** if a user of the product would notice the old behaviour: a
+  screen, a number, an export, an alert, a device. A fix to CI, tooling, infrastructure or
+  an internal API is not, even when a ticket reported its effect.
+- **Write the release note for a customer, not a developer.** Describe the new behaviour in
+  product terms, in the present tense. Name no file, function, service, ticket or customer.
+- **Use the template's bullet labels as written:** `New feature`, `Improvement` or
+  `Bug fix`. A ticket that asks for a change in working behaviour is an `Improvement`.
+- **Keep the note on its bullet line.** If it wraps, indent the continuation lines and
+  leave no blank line inside the note.
+
+```markdown
+## Release note:
+
+- Bug fix: Enter inserts a line break in an activity's text field.
+  Ctrl+Enter or Cmd+Enter submits the activity.
+
+Closes https://github.com/FactbirdHQ/nest/issues/24619
 ```
 
 ## How it sounds
