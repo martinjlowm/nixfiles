@@ -49,6 +49,7 @@ Every file in `config/claude/agents/` is a subagent with YAML frontmatter.
 | `review-rust-mono-items` | Compares monomorphization output between a Rust PR and its base |
 | `review-rust-performance` | Reviews hot-path cost and async use in the Rust code a PR changes |
 | `review-tests-perf-security` | Reviews conventions, coupling, tests, performance and security |
+| `review-verus` | Reports the Rust unit tests in a PR that a proved Verus contract can replace |
 | `review-visual` | Runs `visual-comparison` for a PR that changes UI |
 
 mj-agents bakes these into its image by name, from its `nixfilesAgentNames` list.
