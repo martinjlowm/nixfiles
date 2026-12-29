@@ -15,22 +15,17 @@ jobs:
   push:
     if: ((github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository) && needs.regenerate.outputs.changed == 'true')
     needs: regenerate
-    permissions: {}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
-        with:
-          client-id: ${{ secrets.APP_ID }}
-          permission-contents: write
-          private-key: ${{ secrets.APP_PEM }}
       - id: download
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.regenerate.outputs.artifactId }}
           path: ${{ runner.temp }}/action-pin-sync
       - env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPOSITORY: ${{ github.repository }}
