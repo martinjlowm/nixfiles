@@ -21,8 +21,8 @@
     yarn
 
     # Development - Rust
-    rust-analyzer
-    cargo
+    (rust-analyzer.override {inherit (rustToolchain) rustPlatform;})
+    rustToolchain.cargo
     biome
 
     # Development - Other

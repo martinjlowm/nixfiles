@@ -1,6 +1,7 @@
-# Homebrew, for apps that need their vendor's code signature
+# Homebrew, for apps that need their vendor's code signature or have no macOS build in nixpkgs
 {
   inputs,
+  pkgs,
   username,
   ...
 }: {
@@ -20,13 +21,20 @@
   # updates.
   #
   # macOS loads Tailscale's network extension only from a Developer ID bundle.
+  #
+  # nixpkgs packages Hopper for Linux only.
   homebrew = {
     enable = true;
     casks = [
       "brave-browser"
       "firefox"
+      "hopper-disassembler"
       "tailscale-app"
       "whatsapp"
     ];
   };
+
+  # Hopper embeds no Python, and the path it tries first exists only with Xcode.
+  # It runs its scripts, including the bridge REA drives it with, in this library.
+  system.defaults.CustomUserPreferences."com.cryptic-apps.hopper-web-4".PythonPath = "${pkgs.python3}/lib/lib${pkgs.python3.libPrefix}.dylib";
 }

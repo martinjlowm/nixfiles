@@ -2,6 +2,10 @@
 {
   # Main overlay for package customizations
   default = final: prev: {
+    # The Rust release for the shell and for the packages this repo builds.
+    # It stays apart from nixpkgs' own `rust`, because an override of that
+    # rebuilds every Rust package in the closure from source.
+    rustToolchain = prev.rustPackages_1_100;
     vorbis-tools = prev.vorbis-tools.overrideAttrs (old: {
       postPatch = null;
     });
@@ -61,7 +65,7 @@
     # hook). Built from source instead of the upstream `rtk init -g`
     # installer; the hook entry and CLAUDE.md awareness block it would write
     # are declared in modules/home/claude-code.nix.
-    rtk = final.rustPlatform.buildRustPackage rec {
+    rtk = final.rustToolchain.rustPlatform.buildRustPackage rec {
       pname = "rtk";
       version = "0.42.3";
       src = final.fetchFromGitHub {
@@ -77,7 +81,7 @@
       # for the crates.io index, which cargo rejects as a duplicate of its
       # builtin `crates-io` source — scrub it from the generated config.
       cargoDeps = let
-        vendor = final.rustPlatform.importCargoLock {
+        vendor = final.rustToolchain.rustPlatform.importCargoLock {
           lockFile = ../lockfiles/rtk-Cargo.lock;
           extraRegistries = {
             "https://github.com/rust-lang/crates.io-index" = "https://static.crates.io/crates";

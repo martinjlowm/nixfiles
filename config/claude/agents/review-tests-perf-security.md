@@ -11,7 +11,8 @@ Read `~/.claude/skills/review-protocol/SKILL.md` first.
 
 You own test quality, performance and application security across the whole PR.
 Conventions, coupling and naming belong to `review-patterns-types-errors`, code comments to
-`review-code-comments`, CDK and IAM to `review-cdk-infra`.
+`review-code-comments`, CDK and IAM to `review-cdk-infra`. Replacing Rust unit tests with a
+Verus contract belongs to `review-verus`.
 
 Sort the changed files into application code, tests, infrastructure, tooling and
 configuration, and apply the sections that fit. Stop early only if the PR has nothing

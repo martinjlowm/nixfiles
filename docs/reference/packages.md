@@ -49,6 +49,7 @@ Listed in `modules/darwin/packages.nix` and absent from `flake.nix`, so they arr
 | `claude-dbg` | passthrough | Claude Code with the SignOZ MCP server. Reads a SigNoz API token from 1Password at startup and fails if it is absent. |
 | `claude-ops` | passthrough | Claude Code with the Sentry and Datadog MCP servers. |
 | `claude-pm` | passthrough | Claude Code with the Notion, Figma and Drata MCP servers. |
+| `claude-rea` | passthrough | Claude Code with the REA MCP server for reverse engineering, configured for Ghidra. Adds sandbox grants for the Command Line Tools, `~/Library/Caches/rea`, and Hopper when it is in `/Applications`. |
 | `pr-attn` | `[--all] [--no-drafts]` | Lists own open pull requests waiting on the author, meaning an unresolved review thread whose last comment came from a human other than you, or a pull request whose newest comment, review or thread reply came from one. Every account GitHub types as a `Bot` is skipped on both counts. Covers the repository the working directory resolves to, and fails where no GitHub remote resolves; `--all` spans every repository and prefixes each line with the one it belongs to. Reads the first 100 review threads and the last 20 comments and reviews per pull request. |
 | `pr-pr` | none | Lists own open non-draft pull requests that have reviewers but no approval, grouped by assignee, suggesting further reviewers from recent authorship of the changed files. |
 | `pr-ready` | none | Lists own open non-draft pull requests that are approved and free of merge conflicts. |
@@ -57,7 +58,7 @@ Listed in `modules/darwin/packages.nix` and absent from `flake.nix`, so they arr
 | `roadmap-sync` | none | Interactive roadmap sync session in `~/projects/pm` through `claude-pm`. Reads `ROADMAP_SYNC_PROMPT`. |
 | `zendesk-ticket` | passthrough | Reads Zendesk tickets and their attachments. |
 
-The three `claude-*` flavours are built by `mkClaudeFlavor`, which writes an MCP config
+The four `claude-*` flavours are built by `mkClaudeFlavor`, which writes an MCP config
 combining `pkgs.codegraph-mcp-servers` with the flavour's own servers. An explicitly declared
 server wins a name clash against codegraph. Each flavour generates a session id with
 `uuidgen` unless the invocation carries `--resume` or `--continue`.
@@ -74,4 +75,4 @@ Present in `scripts/default.nix` and referenced from no package set.
 
 Not user-facing. `scripts/default.nix` defines them for the packages above to depend on:
 `chrome-devtools-mcp`, `claude-follow`, `claude-sleep`, `mkClaudeFlavor`, `mkWeztermScript`,
-`mux-spawn`, `signoz-mcp-server`, `wezterm`.
+`mux-spawn`, `rea`, `signoz-mcp-server`, `wezterm`.

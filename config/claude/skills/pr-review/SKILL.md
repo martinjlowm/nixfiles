@@ -118,6 +118,7 @@ On the user's own PR, GitHub refuses a `REQUEST_CHANGES` review, and the user fi
 rather than reviewing it. List the findings from `draft_path`, blockers first. Give each as
 `path:line` or `path:start_line-line`, with its severity and its body. If the PR solves more
 than one problem, `scope_report_path` holds the split plan. Give it after the findings.
+`verus_report_path` holds the tests a Verus contract can replace. Give it last.
 Offer to fix the findings, and post nothing to the PR.
 
 ### What every ending reports
@@ -126,7 +127,7 @@ Offer to fix the findings, and post nothing to the PR.
   reviewed the PR.
 - An `unverified_count` above zero. Some blockers went unchecked against their sources and
   need closer reading.
-- `visual`, `mono_items` and `scope` when they are anything other than `not_applicable`,
+- `visual`, `mono_items`, `scope` and `verus` when they are anything other than `not_applicable`,
   with the report path when there is one.
 
 Leave the worktree in place, because a later review of the same PR reuses it. To delete it,

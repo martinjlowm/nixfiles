@@ -63,6 +63,7 @@ Each angle has one owner, so two reviewers never file the same issue at differen
 | `review-rust-mono-items` | duplicate monomorphization, when the PR touches Rust |
 | `review-datafusion` | DataFusion API use against the docs for the resolved version, when the PR touches DataFusion code |
 | `review-rust-performance` | hot-path cost and async use, when the PR changes Rust code |
+| `review-verus` | unit tests a proved Verus contract can replace, when the PR touches Rust tests |
 | `review-visual` | screenshots against staging, when the PR touches UI; never findings |
 | `review-ui-properties` | crashes and broken states under random use, when the PR touches UI |
 
@@ -110,10 +111,10 @@ Remember the token. On a resume, the token tells you the directory is yours.
 Subagents run in the background, and a completion notification reaches you only while your
 turn is open. So every dispatch carries `Result file: <results dir>/<name>.json`. The name is
 `tests-perf-security`, `patterns-types-errors`, `code-comments`, `scope`, `cdk-infra`,
-`visual`, `ui-properties`, `mono-items`, `datafusion`, `rust-performance`, or `verify-<n>` for the nth verifier. Wait on the files in the same
-turn with this Bash call, in the foreground with tool timeout 600000. Never pass it
-`run_in_background`, because a background waiter outlives the handoff and wakes you again
-when it exits.
+`visual`, `ui-properties`, `mono-items`, `datafusion`, `rust-performance`, `verus`, or
+`verify-<n>` for the nth verifier. Wait on the files in the same turn with this Bash call, in
+the foreground with tool timeout 600000. Never pass it `run_in_background`, because a
+background waiter outlives the handoff and wakes you again when it exits.
 
 ```
 dir=<results dir>; names="<the names this batch spawned>"
@@ -143,8 +144,9 @@ budget is spent: 30 minutes from the spawn, or 135 minutes when the batch holds
 
 ## Phase 1: fan out
 
-Spawn the five review subagents in one message, with `review-visual`, `review-ui-properties` and
-`review-rust-mono-items`, `review-datafusion` and `review-rust-performance` beside them when the sections below say the PR needs them.
+Spawn the five review subagents in one message, with `review-visual`, `review-ui-properties`,
+`review-rust-mono-items`, `review-datafusion`, `review-rust-performance` and `review-verus`
+beside them when the sections below say the PR needs them.
 `review-cdk-infra` returns `{"comments": []}` for a PR with no CDK changes, which is not a
 degraded angle.
 
@@ -246,6 +248,28 @@ Result file: <results dir>/rust-performance.json
 Its comments enter the aggregate like any reviewer's, and its blockers go to verifiers. It
 returns `{"comments": []}` for a PR with no hot path in scope, which is not a degraded angle.
 
+### The Verus review, when the PR touches Rust tests
+
+It needs no input block. A PR touches Rust tests when a changed `*.rs` file in `files.txt`
+holds a test at the head sha. Run
+`grep -lE '#\[([a-z_]+::)*(test|rstest|test_case|quickcheck)|proptest!' <checkout>/<path>`
+over those files. With no match, record `not_applicable` and spawn nothing.
+
+```
+Verus review of pull request <repo>#<number>.
+Repository: <repo>
+PR number: <number>
+Author: <author>
+Head sha: <sha>
+Base ref: <base>
+Local checkout: <path>
+Digest: <dir>
+Result file: <results dir>/verus.json
+```
+
+Its report is a body section, handled like the scope review's. It returns a comment only for
+a bug the proof exposed, and that comment enters the aggregate like any reviewer's.
+
 ### The duplicate monomorphization review, when the PR changes Rust
 
 Only when `Mono-item review` is a block. A file in `files.txt` matches the block's Rust paths
@@ -342,8 +366,8 @@ Count confirmations, refutations and demotions for the handoff.
    the comment's own range, and drop the block when nothing is left.
 
 Write the full set, with `claim_type`, `evidence` and verifier status, to
-`<checkout>/.pr-review/<number>-<sha>.json`, plus a `visual` and a `mono_items` object
-holding each status and `report_path`. This is the audit record.
+`<checkout>/.pr-review/<number>-<sha>.json`, plus a `visual`, a `mono_items` and a `verus`
+object holding each status and `report_path`. This is the audit record.
 
 The visual status is `compared`, `skipped` or `blocked` as returned, `not_applicable` when
 nothing was spawned, and `failed` when it died or did not parse. `failed` also goes in
@@ -355,11 +379,15 @@ A Rust performance review follows the same rule, recorded as `rust-performance`.
 The scope review's comments enter the aggregate like any reviewer's. Demote a `blocker` from
 it to `concern` on arrival. Its status is `scored`, `not_applicable` or `failed`, recorded as
 `scope`, and `failed` also goes in `degraded_angles`.
+The Verus status is `proved`, `unproved`, `not_applicable` or `failed`, recorded as `verus`.
+`failed` also goes in `degraded_angles`, and `unproved` does not.
 
 **Empty.** When the set is empty, return `mode: "empty"` and verdict `APPROVE`, and create
-nothing. The exception is a visual review that `compared` and found at least one substantial
-difference. A person has to see those images, so take the phase 4 ending with no inline
-comments and verdict `COMMENT`.
+nothing. In two cases, take the phase 4 ending with no inline comments and verdict `COMMENT`
+instead, because a person has to see the report:
+
+- a visual review that `compared` and found at least one substantial difference;
+- a Verus review that is `proved` and has a `report_path`.
 
 ## Phase 4: record the review
 
@@ -379,6 +407,8 @@ The body is the verdict and the sections that report something, nothing more:
   The main thread names its status in its own summary.
 - A mono-items `report_path` that is not empty follows the same way, verbatim.
 - A scope `report_path` that is not empty follows the same way, verbatim.
+- A Verus `report_path` that is not empty follows the same way, verbatim. It drives the
+  verdict sentence only when the review holds nothing else.
 - General notes folded in by step 6 of phase 3 go last, one line each.
 
 Use `<details>` only inside those sections, one level deep, with a blank line after
@@ -464,7 +494,9 @@ Return this object and nothing else:
   "mono_items": "compared | skipped | failed | not_applicable",
   "mono_items_report_path": "",
   "scope": "scored | failed | not_applicable",
-  "scope_report_path": ""
+  "scope_report_path": "",
+  "verus": "proved | unproved | failed | not_applicable",
+  "verus_report_path": ""
 }
 ```
 
@@ -472,6 +504,6 @@ Return this object and nothing else:
   `draft_file`.
 - `skipped` means phase 0 stopped the run. `degraded_angles` holds `already_reviewed` or
   `concurrent_run`, and nothing else in the object is meaningful.
-- `visual_report_path`, `mono_items_report_path` and `scope_report_path` are null when that
-  review wrote no report. In `draft_file` mode the main thread builds the body and takes the
-  reports from these paths.
+- `visual_report_path`, `mono_items_report_path`, `scope_report_path` and
+  `verus_report_path` are null when that review wrote no report. In `draft_file` mode the main
+  thread builds the body and takes the reports from these paths.
