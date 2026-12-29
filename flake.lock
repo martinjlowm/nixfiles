@@ -50,6 +50,22 @@
         "type": "github"
       }
     },
+    "cursor-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798536019,
+        "narHash": "sha256-pKCIP+XznNZlXzykmGIY3dpqEpbRacNncn6FSJVTbgI=",
+        "owner": "cursor",
+        "repo": "plugins",
+        "rev": "21a2ea88a5d73022a8f8079f6a710399e343113b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cursor",
+        "repo": "plugins",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -269,6 +285,7 @@
       "inputs": {
         "agent-skills": "agent-skills",
         "asd-ste100-skill": "asd-ste100-skill",
+        "cursor-plugins": "cursor-plugins",
         "home-manager": "home-manager",
         "humanlayer-skills": "humanlayer-skills",
         "mattpocock-skills": "mattpocock-skills",

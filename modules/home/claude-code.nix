@@ -40,6 +40,10 @@
     wait-what = "productivity/wait-what";
     writing-for-agents = "productivity/writing-for-agents";
   };
+  # Skills taken from the pstack plugin in cursor/plugins (the `cursor-plugins`
+  # input), each under pstack/skills/<name>. `ketchup` reads the voice in
+  # ../bro/SKILL.md, so the two ship together.
+  pstackSkills = ["benchmark-checklist" "bro" "ketchup"];
   scripts = pkgs.callPackage ../../scripts {
     asd-ste100-skill = inputs.asd-ste100-skill;
     claude-code = nextPkgsClaude.claude-code;
@@ -93,6 +97,7 @@ in {
       // lib.genAttrs dial9Skills (name: "${dial9SkillDirectory}/${name}")
       // lib.genAttrs humanlayerSkills (name: "${inputs.humanlayer-skills}/plugins/${name}/skills/${name}")
       // lib.mapAttrs (_: path: "${inputs.mattpocock-skills}/skills/${path}") mattpocockSkills
+      // lib.genAttrs pstackSkills (name: "${inputs.cursor-plugins}/pstack/skills/${name}")
       // {
         # danyuchn/asd-ste100-skill ships as a marketplace plugin, but its
         # whole payload is one ordinary skill directory with SKILL.md at the

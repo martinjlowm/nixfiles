@@ -88,7 +88,7 @@ variable.
 and claim verifiers read before their own instructions: constraints, evidence, comment
 craft, the finding schema and the result file.
 
-Three flake inputs supply skills from outside `config/claude/skills/`. All are
+These skills come from flake inputs instead of `config/claude/skills/`. Every input is
 `flake = false`.
 
 | Skill | Input | Path in the input |
@@ -100,6 +100,9 @@ Three flake inputs supply skills from outside `config/claude/skills/`. All are
 | `retro` | `mattpocock-skills` (mattpocock/skills) | `skills/engineering/retro` |
 | `wait-what` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/wait-what` |
 | `writing-for-agents` | `mattpocock-skills` (mattpocock/skills) | `skills/productivity/writing-for-agents` |
+| `benchmark-checklist` | `cursor-plugins` (cursor/plugins) | `pstack/skills/benchmark-checklist` |
+| `bro` | `cursor-plugins` (cursor/plugins) | `pstack/skills/bro` |
+| `ketchup` | `cursor-plugins` (cursor/plugins) | `pstack/skills/ketchup` |
 
 agent-skills pins dial9-rs/dial9 as its own `dial9` flake input. Its `dial9/default.nix`
 reads that pin from agent-skills' `flake.lock` and evaluates to the skills directory. The
@@ -108,8 +111,9 @@ directory in the copy. Upstream's links into `dial9-viewer/ui/` then resolve und
 `~/.claude/skills`. The `dial9-*` scripts find `dial9-toolkit/scripts/` in a sibling
 directory.
 
-`show-me`, `retro` and `wait-what` set `disable-model-invocation`, so only the user can
-invoke them as skills. `retro` loads `writing-for-agents` as its first step.
+`show-me`, `retro`, `wait-what`, `benchmark-checklist`, `bro` and `ketchup` set
+`disable-model-invocation`, so only the user can invoke them as skills. `retro` loads
+`writing-for-agents` as its first step. `ketchup` reads its voice from `bro`.
 The diagram rule in `rules/writing.md` and `pr-description` read its `SKILL.md` from
 `~/.claude/skills/show-me/` for the views a diagram or a PR body draws.
 

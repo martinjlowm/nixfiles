@@ -34,6 +34,10 @@
     mattpocock-skills.url = "git+https://github.com/mattpocock/skills?ref=main";
     mattpocock-skills.flake = false;
 
+    # Cursor's plugins, for the pstack skills. Plugin folders only, no flake.
+    cursor-plugins.url = "github:cursor/plugins";
+    cursor-plugins.flake = false;
+
     # danyuchn's ASD-STE100 (Simplified Technical English) rewrite skill,
     # with its ste-lint.py structural linter. The Style rule states this
     # repo's always-on subset; the skill runs the full pass. Skill folder
@@ -59,6 +63,7 @@
     agent-skills,
     humanlayer-skills,
     mattpocock-skills,
+    cursor-plugins,
     asd-ste100-skill,
     treefmt-nix,
   }: let
