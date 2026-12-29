@@ -93,9 +93,7 @@
             '/^\[source\."https:\/\/github\.com\/rust-lang\/crates\.io-index"\]$/,+2d' \
             $out/.cargo/config.toml
         '';
-      # rtk bundles SQLite. The cargo hook otherwise links the one from nixpkgs,
-      # which is not a build input.
-      dontCargoUseSystemLibs = true;
+      buildInputs = [final.sqlite];
       # Unit tests probe the environment (git on PATH, network-ish curl
       # fixtures) and fail in the build sandbox.
       doCheck = false;
