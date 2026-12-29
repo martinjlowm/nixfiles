@@ -268,7 +268,7 @@
       };
     };
     claude-code = let
-      isDarwin = final.stdenv.isDarwin;
+      isDarwin = final.stdenv.hostPlatform.isDarwin;
 
       safehouse = let
         src = final.fetchurl {
