@@ -12,11 +12,21 @@ A violation comes with a trace that replays it.
 
 The app is live and other people see its data.
 
-- Sign in only with a **read-only** key. `agent-staging-token <company> <user>` prints one,
-  and staging then refuses every mutation. Never explore with a key that can write.
+- Sign in only with a **read-only** key, as the next section describes. Staging then refuses
+  every mutation. Never explore with a key that can write.
 - Explore staging or a local server only. Never explore production.
 - Do not add an action that uploads a file.
 - A trace holds screenshots of the app and can hold the key. Never upload or commit one.
+
+## Assume a staging user
+
+The run acts as a real staging user and sees what that user sees.
+`agent-staging-token <company> <user>` assumes the user and prints a read-only key.
+`<company>` is the id of the user pool, and `<user>` is the user name in it.
+
+- The key lives for one hour. Mint one for each run, as the command below does.
+- The command exists only in the agent fleet. If it is missing, stop and say so.
+- Never use `fbctl user assume` in its place. It does not request a read-only key.
 
 ## Serve the change
 

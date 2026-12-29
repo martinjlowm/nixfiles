@@ -24,9 +24,13 @@ Each failure ends the run with `status: "skipped"` and the reason.
    `aws ssm get-parameter --name <parameter> --query Parameter.Value --output text`. The run
    needs `baselineUrl`, `company`, `user` and `devServerCommand`. The value `unconfigured`
    is a skip.
-2. `bombadil --version` and `agent-staging-token <company> <user>` both succeed. Never print
-   the token.
-3. From the checkout, run `devServerCommand` as configured. It prints the URL to explore.
+2. Assume the staging user. `agent-staging-token <company> <user>` signs in as that user and
+   prints a read-only key on stdout. If `command -v agent-staging-token` fails, the reason is
+   `no staging credential command in this image`. Otherwise run it once here. If it exits
+   non-zero, the reason quotes its stderr. Never print the key, and never write it anywhere
+   but the environment of the commands that use it.
+3. `bombadil --version` succeeds.
+4. From the checkout, run `devServerCommand` as configured. It prints the URL to explore.
 
 ## Explore
 
@@ -52,9 +56,12 @@ it is not a finding. A violated property of your own is a finding only if the di
 body states the rule. Otherwise the property is wrong, so correct it and explore again.
 
 `noUncaughtErrors` and `neverStaysBlank` are a `blocker` when a user reaches them with
-ordinary clicks, and a `concern` otherwise. `staysSignedIn` is a fault in the run, never a
-finding. The body names the shortest list of actions that reaches the state. `claim_type` is
-`reasoning`, and `evidence` holds the error, the property and the actions.
+ordinary clicks, and a `concern` otherwise. The body names the shortest list of
+actions that reaches the state. `claim_type` is `reasoning`, and `evidence` holds the error,
+the property and the actions.
+
+`staysSignedIn` is a fault in the run, never a finding. Assume the user again and explore the
+route once more. If the session drops again, the route `failed`.
 
 ## Return
 
