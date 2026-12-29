@@ -51,8 +51,8 @@ new Job(nixpkgsBump, 'bump', {
       with: {
         inputs: 'nixpkgs',
         branch: 'chore/nixpkgs-bump',
-        commitMsg: 'chore(nix): bump nixpkgs-26.05-chilled',
-        prTitle: 'chore(nix): bump nixpkgs-26.05-chilled',
+        commitMsg: 'chore(nix): bump nixpkgs-26.11-chilled',
+        prTitle: 'chore(nix): bump nixpkgs-26.11-chilled',
         prLabels: 'dependencies',
       },
     }),
