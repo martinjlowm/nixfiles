@@ -3,9 +3,9 @@
 #
 # transport = "tailscale": Nix connects to the task's tailnet node. If the node
 # does not answer, the ProxyCommand touches wakeFile and fails at once. A
-# LaunchAgent sees the file and starts the task with aws-sso, which keeps its
+# LaunchAgent sees the file and wakes the service with aws-sso, which keeps its
 # token in the login keychain that nix-daemon, running as root, cannot read.
-# The task exits after 15 minutes without an SSH session, and Nix's own build
+# The task exits after 5 minutes without an SSH session, and Nix's own build
 # connections count as sessions.
 #
 # transport = "ssm": Nix connects to localhost:localPort, which `just
@@ -41,8 +41,15 @@
     runtimeInputs = [pkgs.awscli2];
     text = ''
       export AWS_REGION=eu-west-1
+      # The function sets the service to one task if it has none.
+      if result=$(aws lambda invoke --function-name mj-nix-builder-wake \
+        --query FunctionError --output text /dev/null) && [ "$result" = None ]; then
+        echo "woke the builder service"
+        exit 0
+      fi
+      # Transitional: the path from before the service. Remove after the deploy.
+      echo "the wake function did not answer, so starting a task directly" >&2
       cluster=mj-nix-builder
-      # Desired status RUNNING includes a task that is still provisioning.
       task_arn=$(aws ecs list-tasks --cluster "$cluster" --desired-status RUNNING \
         --query 'taskArns[0]' --output text)
       if [ "$task_arn" != None ]; then
@@ -116,7 +123,7 @@ in {
       roleArn = lib.mkOption {
         type = lib.types.str;
         example = "arn:aws:iam::121899605571:role/mj-nix-builder-user";
-        description = "Role the wake agent assumes, chained in aws-sso. mj-nix-builder-user may start the builder and nothing else.";
+        description = "Role the wake agent assumes, chained in aws-sso. mj-nix-builder-user may wake the builder and find its tasks, and nothing else.";
       };
     };
     hostPublicKey = lib.mkOption {
@@ -153,7 +160,7 @@ in {
           protocol = "ssh-ng";
           sshUser = "root";
           systems = ["aarch64-linux"];
-          maxJobs = 16;
+          maxJobs = 8;
           # rosetta-builder has speed factor 1, so Nix tries this machine first.
           speedFactor = 16;
           # The task is a container without KVM, so kvm and nixos-test stay on rosetta-builder.
