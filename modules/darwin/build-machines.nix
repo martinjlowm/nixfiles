@@ -8,27 +8,7 @@
   lib,
   ...
 }: let
-  dashIfNull = value:
-    if value == null
-    then "-"
-    else value;
-  dashIfEmpty = values:
-    if values == []
-    then "-"
-    else lib.concatStringsSep "," values;
-
-  # Positional fields of one nix.conf(5) `builders` entry. "-" marks a field as unset.
-  machineLine = m:
-    lib.concatStringsSep " " [
-      "${m.protocol}://${lib.optionalString (m.sshUser != null) "${m.sshUser}@"}${m.hostName}"
-      (lib.concatStringsSep "," m.systems)
-      (dashIfNull m.sshKey)
-      (toString m.maxJobs)
-      (toString m.speedFactor)
-      (dashIfEmpty m.supportedFeatures)
-      (dashIfEmpty m.mandatoryFeatures)
-      (dashIfNull m.publicHostKey)
-    ];
+  machineLine = import ./machine-line.nix {inherit lib;};
 in {
   environment.etc."nix/machines" = {
     text = lib.concatMapStrings (m: machineLine m + "\n") config.nix.buildMachines;

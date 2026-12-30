@@ -1,11 +1,17 @@
-# The mj-nix-builder ECS task in the mj AWS account as an aarch64-linux build
-# machine. While Nix cannot reach the task, it builds on the next machine.
+# The tasks of the mj-nix-builder ECS service in the mj AWS account as
+# aarch64-linux build machines. While Nix cannot reach a task, it builds on the
+# next machine.
 #
-# transport = "tailscale": Nix connects to the task's tailnet node. If the node
-# does not answer, the ProxyCommand touches wakeFile and fails at once. A
-# LaunchAgent sees the file and wakes the service with aws-sso, which keeps its
-# token in the login keychain that nix-daemon, running as root, cannot read.
-# The task exits after 5 minutes without an SSH session, and Nix's own build
+# transport = "tailscale": Nix connects to each task's tailnet node. A
+# LaunchDaemon lists the nodes that answer in machinesFile, which
+# /etc/nix/machines includes. Nix reads both files again for each remote build,
+# so a builder that the service adds takes builds of a running `nix build`.
+#
+# If a node does not answer, the ProxyCommand touches wakeFile and fails at
+# once. A LaunchAgent sees the file and wakes the service with aws-sso, which
+# keeps its token in the login keychain that nix-daemon, running as root,
+# cannot read.
+# A task exits after 5 minutes without an SSH session, and Nix's own build
 # connections count as sessions.
 #
 # transport = "ssm": Nix connects to localhost:localPort, which `just
@@ -20,6 +26,53 @@
   cfg = config.services.mj-nix-builder;
   clientPublicKeyPath = "/etc/ssh/mj-nix-builder-client.pub";
   wakeFile = "/private/var/tmp/mj-nix-builder.wake";
+  # Login users cannot write to /var/run, so none can add a build machine.
+  machinesFile = "/var/run/mj-nix-builder.machines";
+
+  machineLine = import ./machine-line.nix {inherit lib;};
+
+  machine = hostName: {
+    inherit hostName;
+    protocol = "ssh-ng";
+    sshUser = "root";
+    sshKey = null;
+    systems = ["aarch64-linux"];
+    maxJobs = 8;
+    # rosetta-builder has speed factor 1, so Nix tries this machine first.
+    speedFactor = 16;
+    # The task is a container without KVM, so kvm and nixos-test stay on rosetta-builder.
+    supportedFeatures = ["benchmark" "big-parallel"];
+    mandatoryFeatures = [];
+    publicHostKey = cfg.hostPublicKey;
+  };
+
+  # The service runs at most 3 tasks. Every task asks for the name
+  # mj-nix-builder, and the tailnet numbers the ones that find it taken.
+  candidateMachines = pkgs.writeText "mj-nix-builder-candidates" (
+    lib.concatMapStrings (hostName: machineLine (machine hostName) + "\n")
+    ["mj-nix-builder" "mj-nix-builder-1" "mj-nix-builder-2"]
+  );
+
+  listMachines = pkgs.writeShellApplication {
+    name = "mj-nix-builder-list-machines";
+    runtimeInputs = [pkgs.coreutils];
+    text = ''
+      reachable=()
+      while read -r line; do
+        host=''${line#*@}
+        host=''${host%% *}
+        if /usr/bin/nc -z -G 2 "$host.${cfg.tailnetDomain}" 22 </dev/null 2>/dev/null; then
+          reachable+=("$line")
+        fi
+      done <${candidateMachines}
+      # A build wakes the service only by connecting to a listed machine.
+      if [ "''${#reachable[@]}" -eq 0 ]; then
+        reachable=("$(head -n 1 ${candidateMachines})")
+      fi
+      printf '%s\n' "''${reachable[@]}" >${machinesFile}.next
+      mv ${machinesFile}.next ${machinesFile}
+    '';
+  };
 
   proxy = pkgs.writeShellApplication {
     name = "mj-nix-builder-proxy";
@@ -87,11 +140,11 @@
   sshHostOptions =
     if cfg.transport == "tailscale"
     then ''
-      HostName mj-nix-builder.${cfg.tailnetDomain}
-      ProxyCommand ${proxy}/bin/mj-nix-builder-proxy %h %p
+      ProxyCommand ${proxy}/bin/mj-nix-builder-proxy %h.${cfg.tailnetDomain} %p
     ''
     else ''
       HostName localhost
+      HostKeyAlias mj-nix-builder
       Port ${toString cfg.localPort}
       Compression yes
     '';
@@ -154,39 +207,38 @@ in {
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      nix.buildMachines = [
-        {
-          hostName = "mj-nix-builder";
-          protocol = "ssh-ng";
-          sshUser = "root";
-          systems = ["aarch64-linux"];
-          maxJobs = 8;
-          # rosetta-builder has speed factor 1, so Nix tries this machine first.
-          speedFactor = 16;
-          # The task is a container without KVM, so kvm and nixos-test stay on rosetta-builder.
-          supportedFeatures = ["benchmark" "big-parallel"];
-          publicHostKey = cfg.hostPublicKey;
-        }
-      ];
-
       environment.etc."ssh/mj-nix-builder-client.pub".text = cfg.clientPublicKey + "\n";
 
       # A short timeout keeps an unreachable builder from stalling each build.
       # With IdentitiesOnly, the public key file picks the one key the agent
-      # offers. Nix pins publicHostKey under the machine's hostName, so
-      # HostKeyAlias makes SSH look the key up by that name and not by the
-      # address it connects to. The SSM forward carries under 1 MiB/s, so
-      # compression shortens output copies there.
+      # offers. Nix pins publicHostKey under the machine's hostName, and SSH looks
+      # the key up by that name while HostName is unset. The SSM forward sets
+      # HostName, so HostKeyAlias restores the name there. The forward carries
+      # under 1 MiB/s, so compression shortens output copies.
       environment.etc."ssh/ssh_config.d/200-mj-nix-builder.conf".text = ''
-        Host mj-nix-builder
+        Host mj-nix-builder mj-nix-builder-*
           ${lib.concatStringsSep "\n  " (lib.splitString "\n" (lib.removeSuffix "\n" sshHostOptions))}
-          HostKeyAlias mj-nix-builder
           ConnectTimeout 3
           IdentityAgent "${cfg.identityAgent}"
           IdentityFile ${clientPublicKeyPath}
           IdentitiesOnly yes
       '';
     }
+
+    (lib.mkIf (cfg.transport == "ssm") {
+      nix.buildMachines = [(machine "mj-nix-builder")];
+    })
+
+    (lib.mkIf (cfg.transport == "tailscale") {
+      environment.etc."nix/machines".text = "@${machinesFile}\n";
+      launchd.daemons.mj-nix-builder-list-machines.serviceConfig = {
+        Label = "com.factbird.mj-nix-builder-list-machines";
+        ProgramArguments = ["${listMachines}/bin/mj-nix-builder-list-machines"];
+        RunAtLoad = true;
+        StartInterval = 30;
+        StandardErrorPath = "/var/log/mj-nix-builder-list-machines.log";
+      };
+    })
 
     (lib.mkIf cfg.wake.enable {
       launchd.user.agents.mj-nix-builder-wake.serviceConfig = {
