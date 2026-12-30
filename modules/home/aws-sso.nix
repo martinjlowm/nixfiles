@@ -4,10 +4,9 @@
   lib,
   ...
 }: let
-  # aws-sso runs this command itself rather than handing the URL to `open`, so
-  # on macOS it needs the executable inside the bundle. The bundle directory
-  # does not work.
-  firefox = "/Applications/Firefox.app/Contents/MacOS/firefox";
+  # `open` starts Firefox as its own app, so macOS checks access to the Firefox
+  # profile against Firefox's grant and not the terminal's.
+  firefoxApp = "/Applications/Firefox.app";
 
   # Every Identity Center portal, in the order their roles reach the picker.
   # `name` is what `aws-sso -S` answers to and what keys that portal's own
@@ -123,7 +122,10 @@
       CacheRefresh: 168
       UrlAction: granted-containers
       UrlExecCommand:
-          - ${firefox}
+          - /usr/bin/open
+          - "-a"
+          - ${firefoxApp}
+          - "-u"
           - "%s"
       LogLevel: error
       HistoryLimit: 10
