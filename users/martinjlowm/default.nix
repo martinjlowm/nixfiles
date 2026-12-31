@@ -35,6 +35,10 @@ in {
 
       [[ssh-keys]]
       vault = "Factbird"
+
+      [[ssh-keys]]
+      account = "Factbird"
+      vault = "Employee"
     '';
   };
 }
